@@ -29,6 +29,7 @@ import org.wpilib.math.geometry.Pose2d;
  */
 public final class AutoContext {
   private final Coroutine co;
+  private final AutoFieldOverlay overlay;
   private final FollowPath.Builder follower;
   private final File autosDirectory;
   private final BooleanSupplier pathFinished;
@@ -41,6 +42,7 @@ public final class AutoContext {
 
   AutoContext(
       Coroutine co,
+      AutoFieldOverlay overlay,
       FollowPath.Builder follower,
       File autosDirectory,
       BooleanSupplier pathFinished,
@@ -48,6 +50,7 @@ public final class AutoContext {
       BooleanSupplier redAlliance,
       Consumer<Pose2d> resetPose) {
     this.co = co;
+    this.overlay = overlay;
     this.follower = follower;
     this.autosDirectory = autosDirectory;
     this.pathFinished = pathFinished;
@@ -77,6 +80,27 @@ public final class AutoContext {
     poseReset = true;
     Logger.recordOutput("Auto/StartPose", pose);
     return true;
+  }
+
+  /**
+   * Displays the remaining route without driving. Pass the same path objects to {@link
+   * #follow(Path)} in order. Call again to replace the upcoming paths while retaining the legs
+   * already started.
+   */
+  public void previewRemaining(Path... paths) {
+    if (failure == null) {
+      overlay.previewRemaining(redAlliance.getAsBoolean(), paths);
+    }
+  }
+
+  /**
+   * Declares mechanism ghosts for this path's authored waypoints. They are visible whenever this
+   * path is part of the route preview. Register them on the same path object used to drive.
+   */
+  public void previewGhosts(Path path, WaypointGhost... ghosts) {
+    if (failure == null) {
+      overlay.previewGhosts(redAlliance.getAsBoolean(), path, ghosts);
+    }
   }
 
   /**
@@ -131,6 +155,7 @@ public final class AutoContext {
     poseReset = true;
 
     Logger.recordOutput("Auto/Segment", label);
+    overlay.follow(redAlliance.getAsBoolean(), path);
     // BLine's alliance flip always rotates the path 180 degrees about the field center. On a
     // mirrored field (such as 2023), red is a reflection across the center line instead, which is
     // that rotation plus BLine's width mirror: (x, y, theta) -> (length - x, y, pi - theta).

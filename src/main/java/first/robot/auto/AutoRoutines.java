@@ -129,6 +129,7 @@ public final class AutoRoutines {
   }
 
   private final Drive drive;
+  private final AutoFieldOverlay overlay = new AutoFieldOverlay();
   private final File autosDirectory = new File(Filesystem.getDeployDirectory(), "autos");
   private final LoggedNetworkChooser<AutoRoutine> chooser =
       new LoggedNetworkChooser<>("Auto Routine");
@@ -204,6 +205,7 @@ public final class AutoRoutines {
             pathFinished = entry.getSecond();
           }
         });
+    overlay.clear();
   }
 
   public boolean updateInputs() {
@@ -213,6 +215,11 @@ public final class AutoRoutines {
     }
     Logger.processInputs("Auto/Mode", inputs);
     return inputs.enabled;
+  }
+
+  public String selectedName() {
+    var selected = chooser.get();
+    return selected == null ? DO_NOTHING.name() : selected.name();
   }
 
   public void periodic(boolean ownsDrive) {
@@ -225,13 +232,16 @@ public final class AutoRoutines {
 
     if (ownsDrive && !previouslyEnabled) {
       start();
-    } else if (!ownsDrive && previouslyEnabled && active != null) {
-      if (scheduler.isScheduledOrRunning(active)) {
-        scheduler.cancel(active);
-        status("Interrupted");
+    } else if (!ownsDrive && previouslyEnabled) {
+      if (active != null) {
+        if (scheduler.isScheduledOrRunning(active)) {
+          scheduler.cancel(active);
+          status("Interrupted");
+        }
+        FollowPath.clearPendingEventTriggers();
+        active = null;
       }
-      FollowPath.clearPendingEventTriggers();
-      active = null;
+      overlay.clear();
     }
     previouslyEnabled = ownsDrive;
     if (ownsDrive && (active == null || !scheduler.isScheduledOrRunning(active))) {
@@ -241,6 +251,7 @@ public final class AutoRoutines {
 
   private void start() {
     fault.set(false);
+    overlay.clear();
     var routine = chooser.get();
     if (routine == null) {
       routine = DO_NOTHING;
@@ -264,9 +275,11 @@ public final class AutoRoutines {
     var steps =
         Command.noRequirements(
                 co -> {
+                  overlay.clear();
                   var auto =
                       new AutoContext(
                           co,
+                          overlay,
                           follower,
                           autosDirectory,
                           () -> pathFinished,
