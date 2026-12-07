@@ -1,17 +1,17 @@
 package first.robot.subsystems.example;
 
-/** Adapts the shared Talon FX mechanism IO to the roller template's piece detection. */
-public final class ExampleRollersIOTalonFX implements ExampleRollersIO {
+/** Adapts the real mechanism IO (Talon FX or SPARK, from the profile) to roller piece detection. */
+public final class ExampleRollersIOHardware implements ExampleRollersIO {
   private final BenchProfile profile;
   private final BenchIO io;
   private final BenchIO.BenchIOInputs motor = new BenchIO.BenchIOInputs();
   private boolean healthy;
 
-  public ExampleRollersIOTalonFX(BenchProfile profile) {
+  public ExampleRollersIOHardware(BenchProfile profile) {
     if (profile.axis() != BenchProfile.Axis.ROLLER)
       throw new IllegalArgumentException("Expected roller profile");
     this.profile = profile;
-    io = new MechanismIOTalonFX(profile);
+    io = BenchIO.hardware(profile);
   }
 
   @Override

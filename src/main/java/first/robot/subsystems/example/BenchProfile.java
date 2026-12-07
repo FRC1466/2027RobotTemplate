@@ -1,6 +1,7 @@
 package first.robot.subsystems.example;
 
 import java.util.Locale;
+import org.wpilib.hardware.bus.CANPort;
 
 /** Verified limits and wiring for a mechanism. All motion values use mechanism units. */
 public record BenchProfile(
@@ -26,15 +27,71 @@ public record BenchProfile(
     }
   }
 
-  /** The leader sensor is scaled to mechanism rotations by Phoenix. */
+  /**
+   * Motor controller family. Each one has a real IO adapter selected by {@link BenchIO#hardware}.
+   */
+  public enum Controller {
+    /** Kraken X60/X44 or Falcon 500 through Phoenix 6. The bus is a Phoenix CAN bus name. */
+    TALON_FX,
+    /** NEO or NEO 550 through REVLib. The bus is a SystemCore port name such as {@code CAN_S0}. */
+    SPARK_MAX,
+    /** NEO Vortex through REVLib. The bus is a SystemCore port name such as {@code CAN_S0}. */
+    SPARK_FLEX;
+
+    public boolean rev() {
+      return this != TALON_FX;
+    }
+  }
+
+  /**
+   * Leader and optional same-bus follower. Talon FX scales its sensor to mechanism rotations in
+   * Phoenix; REVLib 2027 reports motor rotations and RPM, so the SPARK adapter converts in Java.
+   */
   public record Wiring(
+      Controller controller,
       String bus,
       int leader,
       boolean clockwisePositive,
       int follower,
       boolean followerOpposed,
       double motorRotationsPerMechanismRotation,
-      double unitsPerMechanismRotation) {}
+      double unitsPerMechanismRotation) {
+    /** Talon FX wiring. */
+    public Wiring(
+        String bus,
+        int leader,
+        boolean clockwisePositive,
+        int follower,
+        boolean followerOpposed,
+        double motorRotationsPerMechanismRotation,
+        double unitsPerMechanismRotation) {
+      this(
+          Controller.TALON_FX,
+          bus,
+          leader,
+          clockwisePositive,
+          follower,
+          followerOpposed,
+          motorRotationsPerMechanismRotation,
+          unitsPerMechanismRotation);
+    }
+
+    boolean validBus() {
+      if (bus == null || bus.isBlank() || controller == null) return false;
+      if (!controller.rev()) return true;
+      try {
+        CANPort.valueOf(bus);
+        return true;
+      } catch (IllegalArgumentException notAPort) {
+        return false;
+      }
+    }
+
+    boolean validId(int id) {
+      // Phoenix accepts 0-62. REV reserves 0 for unconfigured devices.
+      return id >= (controller != null && controller.rev() ? 1 : 0) && id <= 62;
+    }
+  }
 
   public record Limits(
       double lower,
@@ -126,10 +183,9 @@ public record BenchProfile(
 
   public void validateReal() {
     if (wiring == null
-        || wiring.bus() == null
-        || wiring.bus().isBlank()
-        || !validId(wiring.leader())
-        || (wiring.follower() != -1 && !validId(wiring.follower()))
+        || !wiring.validBus()
+        || !wiring.validId(wiring.leader())
+        || (wiring.follower() != -1 && !wiring.validId(wiring.follower()))
         || wiring.leader() == wiring.follower()
         || !positiveWithin(wiring.motorRotationsPerMechanismRotation(), Double.MAX_VALUE)
         || !positiveWithin(wiring.unitsPerMechanismRotation(), Double.MAX_VALUE)
@@ -144,6 +200,7 @@ public record BenchProfile(
         || stoppingMargin < 0
         || !limits.within(limits, axis, stoppingMargin)
         || limits.volts() > 12
+        || (wiring.controller().rev() && limits.amps() < 1)
         || (axis.bounded()
             && (stoppingMargin <= 0
                 || !Double.isFinite(reference)
@@ -171,10 +228,6 @@ public record BenchProfile(
         axis.bounded() ? 0.05 : 0,
         true,
         new Gains(3, 0, 0, 0.2, 1, 0.15, 0));
-  }
-
-  private static boolean validId(int id) {
-    return id >= 0 && id <= 62;
   }
 
   private static boolean positiveWithin(double value, double max) {

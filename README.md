@@ -1,6 +1,6 @@
 # Team 1466 TalonFX swerve
 
-Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, AdvantageKit 27.0.0 Alpha 7, and Phoenix 6 26.70.0 Alpha 2. The drivetrain is adapted from the [AdvantageKit 2026 TalonFX swerve template](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v26.0.2) using the [2027 AdvantageKit skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7).
+Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, AdvantageKit 27.0.0 Alpha 7, Phoenix 6 26.70.0 Alpha 2, and REVLib 2027.0.0 Alpha 9. The drivetrain is adapted from the [AdvantageKit 2026 TalonFX swerve template](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v26.0.2) using the [2027 AdvantageKit skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7).
 
 ## Build, simulate, and replay
 
@@ -109,7 +109,7 @@ AdvantageScope shows the active commands under `Commands/Active`, loop phase dur
 
 ## Isolated mechanism bring-up
 
-The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable Talon FX IO. They are dormant during normal startup. Select one in code to boot only that mechanism, set session limits in Elastic while disabled, then jog, run a setpoint, or collect ramp and step data in Utility mode. The four characterization runs produce candidate PIDF gains for review. See the [bench procedure](docs/robot/bench.md) for configuration, controls, and the hardware checkout.
+The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable real IO for Talon FX (Kraken) or SPARK MAX/Flex (NEO, NEO 550, Vortex). They are dormant during normal startup. Select one in code to boot only that mechanism, set session limits in Elastic while disabled, then jog, run a setpoint, or collect ramp and step data in Utility mode. The four characterization runs produce candidate PIDF gains for review. See the [bench procedure](docs/robot/bench.md) for configuration, controls, and the hardware checkout.
 
 ## CAD models
 

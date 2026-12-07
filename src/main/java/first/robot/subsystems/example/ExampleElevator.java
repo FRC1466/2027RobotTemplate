@@ -30,10 +30,11 @@ public final class ExampleElevator extends FullSubsystem {
     return elevator;
   }
 
-  public static ExampleElevator talonFX(BenchProfile profile) {
+  /** Real elevator on the profile's controller: Talon FX (Kraken) or SPARK (NEO, Vortex). */
+  public static ExampleElevator hardware(BenchProfile profile) {
     if (profile.axis() != BenchProfile.Axis.ELEVATOR)
       throw new IllegalArgumentException("Expected elevator profile");
-    return new ExampleElevator(profile, new MechanismIOTalonFX(profile));
+    return new ExampleElevator(profile, BenchIO.hardware(profile));
   }
 
   public ExampleElevator(BenchProfile profile, BenchIO io) {
