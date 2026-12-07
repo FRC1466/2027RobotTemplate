@@ -2,6 +2,8 @@
 
 Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, AdvantageKit 27.0.0 Alpha 7, Phoenix 6 26.70.0 Alpha 2, and REVLib 2027.0.0 Alpha 9. The drivetrain is adapted from the [AdvantageKit 2026 TalonFX swerve template](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v26.0.2) using the [2027 AdvantageKit skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7).
 
+For a new robot or game, start with the [robot kickoff checklist](docs/robot/context.md#starting-a-new-robot).
+
 ## Build, simulate, and replay
 
 - Open this folder in WPILib VS Code with Java 25 selected. Run `.\gradlew.bat build` on Windows or `./gradlew build` on macOS or Linux.
