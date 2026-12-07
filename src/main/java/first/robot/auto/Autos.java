@@ -22,9 +22,12 @@ public final class Autos {
             "Example: Out and Back",
             12,
             auto -> {
-              if (!auto.follow(AutoPaths.drive1Meter())) return;
+              var out = AutoPaths.drive1Meter();
+              var back = AutoPaths.driveBack1Meter();
+              auto.previewRemaining(out, back);
+              if (!auto.follow(out)) return;
               auto.waitSeconds(0.5);
-              auto.follow(AutoPaths.driveBack1Meter());
+              auto.follow(back);
             }));
   }
 

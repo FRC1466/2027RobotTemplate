@@ -54,6 +54,14 @@ public class Module {
             Level.HIGH);
   }
 
+  public String connectionStatus() {
+    var missing = new java.util.StringJoiner(", ");
+    if (!inputs.driveConnected) missing.add("drive motor");
+    if (!inputs.turnConnected) missing.add("steer motor");
+    if (!inputs.turnEncoderConnected) missing.add("steer encoder");
+    return missing.length() == 0 ? "Connected" : "Disconnected: " + missing;
+  }
+
   public void periodic() {
     io.updateInputs(inputs);
     Logger.processInputs("Drive/Module" + Integer.toString(index), inputs);

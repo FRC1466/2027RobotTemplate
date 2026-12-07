@@ -23,8 +23,9 @@ import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
 /** Wires up subsystems, their IO, driver controls, and autonomous routines. */
-public final class RobotContainer {
+public final class RobotContainer implements RobotLoop {
   private final Drive drive;
+  private final RobotReadiness readiness = new RobotReadiness();
   private final DriveControls controls;
   private final AutoRoutines autos;
   private final Vision vision;
@@ -94,7 +95,8 @@ public final class RobotContainer {
     return new Vision(drive::addVisionMeasurement, cameras);
   }
 
-  void periodic() {
+  @Override
+  public void periodic() {
     subsystems.forEach(FullSubsystem::periodic);
     if (drive != null) {
       vision.periodic();
@@ -108,9 +110,11 @@ public final class RobotContainer {
       autos.periodic(state == State.AUTONOMOUS);
       controls.periodic(state);
     }
+    readiness.update(drive, controls, vision, autos);
   }
 
-  void periodicAfterScheduler() {
+  @Override
+  public void periodicAfterScheduler() {
     if (choreographer != null) {
       choreographer.enforceOutputInterlocks();
       controls.characterize(choreographer.canCharacterize());

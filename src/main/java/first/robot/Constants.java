@@ -1,5 +1,6 @@
 package first.robot;
 
+import first.robot.bench.Bench;
 import org.wpilib.framework.RobotBase;
 
 public final class Constants {
@@ -11,6 +12,7 @@ public final class Constants {
 
   public static final class CheckDeploy {
     public static void main(String... args) {
+      if (Bench.checkDeploy()) return; // Bench mode checks only its mechanism profile.
       if (!ENABLE_REAL_DRIVE) {
         throw new IllegalStateException(
             "SystemCore deploy blocked. Verify the Tuner constants and set ENABLE_REAL_DRIVE in Constants.java.");

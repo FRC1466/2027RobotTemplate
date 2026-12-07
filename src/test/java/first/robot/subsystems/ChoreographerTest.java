@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import first.robot.subsystems.Choreographer.Source;
+import first.robot.subsystems.Choreographer.State;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
@@ -32,6 +33,24 @@ class ChoreographerTest {
 
   private static void disabled() {
     robot.periodic(false, false, false, true);
+  }
+
+  @Test
+  void transitionReasonsDistinguishDisableFromControllerChanges() {
+    assertEquals(
+        "Disabled", Choreographer.transitionReason(State.DRIVER_CONTROL, State.IDLE, "IDLE", true));
+    assertEquals(
+        "Controller disconnected",
+        Choreographer.transitionReason(
+            State.DRIVER_CONTROL, State.WAITING_FOR_CONTROLLER, "DRIVER_CONTROL", false));
+    assertEquals(
+        "Controller reconnected",
+        Choreographer.transitionReason(
+            State.WAITING_FOR_CONTROLLER, State.DRIVER_CONTROL, "DRIVER_CONTROL", false));
+    assertEquals(
+        "Entered Utility",
+        Choreographer.transitionReason(
+            State.WAITING_FOR_CONTROLLER, State.CHARACTERIZATION, "CHARACTERIZATION", true));
   }
 
   @Test

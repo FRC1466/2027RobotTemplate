@@ -1,0 +1,761 @@
+{
+  "version": 1.0,
+  "grid_size": 64,
+  "tabs": [
+    {
+      "name": "Readiness",
+      "grid_layout": {
+        "layouts": [],
+        "containers": [
+          {
+            "title": "Readiness",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1024.0,
+            "height": 64.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Summary",
+              "period": 0.1
+            }
+          },
+          {
+            "title": "Profile",
+            "x": 0.0,
+            "y": 64.0,
+            "width": 384.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Profile",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Selected auto",
+            "x": 384.0,
+            "y": 64.0,
+            "width": 384.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/AutoSelection",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Battery (V)",
+            "x": 768.0,
+            "y": 64.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/BatteryVolts",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Drive configuration",
+            "x": 0.0,
+            "y": 128.0,
+            "width": 384.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Drive",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Driver gamepad",
+            "x": 384.0,
+            "y": 128.0,
+            "width": 384.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Controller",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Gyro",
+            "x": 768.0,
+            "y": 128.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Gyro",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Front left",
+            "x": 0.0,
+            "y": 192.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/FrontLeft",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Front right",
+            "x": 256.0,
+            "y": 192.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/FrontRight",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Back left",
+            "x": 512.0,
+            "y": 192.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/BackLeft",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Back right",
+            "x": 768.0,
+            "y": 192.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/BackRight",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Cameras",
+            "x": 0.0,
+            "y": 256.0,
+            "width": 512.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Cameras",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Last ownership transition",
+            "x": 512.0,
+            "y": 256.0,
+            "width": 512.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Choreographer/Transition/Reason",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Active alerts",
+            "x": 0.0,
+            "y": 320.0,
+            "width": 1024.0,
+            "height": 192.0,
+            "type": "Alerts",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Alerts",
+              "period": 0.1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Autonomous",
+      "grid_layout": {
+        "layouts": [],
+        "containers": [
+          {
+            "title": "Auto Routine",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 768.0,
+            "height": 128.0,
+            "type": "Dropdown Chooser",
+            "properties": {
+              "topic": "/Auto Routine",
+              "period": 0.06,
+              "sort_options": false
+            }
+          },
+          {
+            "title": "Running",
+            "x": 0.0,
+            "y": 128.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Auto/Selected",
+              "period": 0.06,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Status",
+            "x": 384.0,
+            "y": 128.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Auto/Status",
+              "period": 0.06,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Segment",
+            "x": 0.0,
+            "y": 256.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Auto/Segment",
+              "period": 0.06,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Elapsed (s)",
+            "x": 384.0,
+            "y": 256.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Auto/ElapsedSeconds",
+              "period": 0.06,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "State",
+            "x": 0.0,
+            "y": 384.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Choreographer/State",
+              "period": 0.06,
+              "show_submit_button": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Bench",
+      "grid_layout": {
+        "layouts": [],
+        "containers": [
+          {
+            "title": "Run status",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 768.0,
+            "height": 64.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Status",
+              "period": 0.1
+            }
+          },
+          {
+            "title": "Mechanism",
+            "x": 768.0,
+            "y": 0.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Target",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Next run",
+            "x": 0.0,
+            "y": 64.0,
+            "width": 512.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/NextRun",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Settings status",
+            "x": 512.0,
+            "y": 64.0,
+            "width": 512.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/SettingsStatus",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Test",
+            "x": 0.0,
+            "y": 128.0,
+            "width": 256.0,
+            "height": 128.0,
+            "type": "ComboBox Chooser",
+            "properties": {
+              "topic": "/Bench/Test",
+              "period": 0.06,
+              "sort_options": false
+            }
+          },
+          {
+            "title": "Test volts",
+            "x": 256.0,
+            "y": 128.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Volts",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Ramp rate (V/s)",
+            "x": 512.0,
+            "y": 128.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/RampVoltsPerSecond",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Setpoint (m, rad or rot/s)",
+            "x": 768.0,
+            "y": 128.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Setpoint",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Set reference here",
+            "x": 256.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 64.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Bench/Buttons/SetReference",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Home",
+            "x": 448.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 64.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Bench/Buttons/Home",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Home armed",
+            "x": 640.0,
+            "y": 192.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Boolean Box",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/HomeArmed",
+              "period": 0.1
+            }
+          },
+          {
+            "title": "Position reference valid",
+            "x": 768.0,
+            "y": 192.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Boolean Box",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Referenced",
+              "period": 0.1
+            }
+          },
+          {
+            "title": "Position",
+            "x": 0.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Position",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Velocity",
+            "x": 256.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Velocity",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Applied volts",
+            "x": 512.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/AppliedVolts",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Running",
+            "x": 768.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Boolean Box",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Active",
+              "period": 0.1
+            }
+          },
+          {
+            "title": "kP",
+            "x": 0.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kP",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kI",
+            "x": 128.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kI",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kD",
+            "x": 256.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kD",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kS",
+            "x": 384.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kS",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kV",
+            "x": 512.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kV",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kA",
+            "x": 640.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kA",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kG",
+            "x": 768.0,
+            "y": 320.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Gains/kG",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Lower travel",
+            "x": 0.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Lower",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Upper travel",
+            "x": 128.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Upper",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Speed",
+            "x": 256.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Speed",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Acceleration",
+            "x": 384.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Acceleration",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Volts",
+            "x": 512.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Volts",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Amps per motor",
+            "x": 640.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Amps",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Seconds",
+            "x": 768.0,
+            "y": 384.0,
+            "width": 128.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/Bench/Limits/Seconds",
+              "period": 0.1,
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Effective limits (edits apply while disabled)",
+            "x": 0.0,
+            "y": 448.0,
+            "width": 1024.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/EffectiveLimits",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Fit quality",
+            "x": 0.0,
+            "y": 512.0,
+            "width": 640.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/Fit",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Use fitted gains",
+            "x": 640.0,
+            "y": 512.0,
+            "width": 192.0,
+            "height": 64.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Bench/Buttons/UseFittedGains",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Clear runs",
+            "x": 832.0,
+            "y": 512.0,
+            "width": 192.0,
+            "height": 64.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Bench/Buttons/ClearRuns",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Candidate PIDF (mechanism units)",
+            "x": 0.0,
+            "y": 576.0,
+            "width": 1024.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/CandidatePIDF",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Current gains as Java (paste into the profile)",
+            "x": 0.0,
+            "y": 640.0,
+            "width": 1024.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/GainsJava",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Talon Slot0 for the current gains",
+            "x": 0.0,
+            "y": 704.0,
+            "width": 1024.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Bench/TalonVoltageSlot",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

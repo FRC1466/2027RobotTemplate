@@ -1,12 +1,15 @@
 # Team 1466 TalonFX swerve
 
-Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, AdvantageKit 27.0.0 Alpha 7, and Phoenix 6 26.70.0 Alpha 2. The drivetrain is adapted from the [AdvantageKit 2026 TalonFX swerve template](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v26.0.2) using the [2027 AdvantageKit skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7).
+Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, AdvantageKit 27.0.0 Alpha 7, Phoenix 6 26.70.0 Alpha 2, and REVLib 2027.0.0 Alpha 9. The drivetrain is adapted from the [AdvantageKit 2026 TalonFX swerve template](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v26.0.2) using the [2027 AdvantageKit skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7).
+
+For a new robot or game, start with the [robot kickoff checklist](docs/robot/context.md#starting-a-new-robot).
 
 ## Build, simulate, and replay
 
 - Open this folder in WPILib VS Code with Java 25 selected. Run `.\gradlew.bat build` on Windows or `./gradlew build` on macOS or Linux.
 - Use `spotlessApply` to format Java. The build checks formatting and runs `validateAutos`, which uses BLine to validate every Java-defined and drawn path.
 - Run WPILib's **Simulate Robot Code** and select the GUI extension for interactive teleop. Desktop simulation uses Gradle's `run` task, publishes to NetworkTables, and writes WPILOG files to `logs/`.
+- On Windows, use **Terminal → Run Task → Sim: run and restart on save** for iteration. Pick the GUI variant for simulated Driver Station controls, or run `.\tools\sim\watch.ps1 -Gui`. It rebuilds after saves under `src/main`, `vendordeps`, or `build.gradle` and keeps the previous simulator running if compilation fails. Press `r` to restart or `q` to quit.
 - To replay a log, set `AKIT_LOG_PATH` to the absolute WPILOG path and run `.\gradlew.bat run` or `./gradlew run`. Leave HAL simulation extensions disabled. AdvantageKit writes the replay outputs to a sibling file with the `_sim` suffix. Clear the variable to resume ordinary simulation.
 - The AdvantageScope metadata tab shows the packaged build date, Git commit, branch, and working-tree status. Copies outside a Git checkout report Git details as unknown.
 
@@ -26,6 +29,8 @@ Release the bumper to stop. Disable, controller loss, a detected sensor or align
 ## Autonomous with BLine
 
 Select **Auto Routine** in a WPILib 2027 dashboard with Selectable support before enabling autonomous. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). Do Nothing is the default.
+
+Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the routine chooser and the running routine, status, segment, elapsed time, and robot state. **Bench** runs bench mode: test picker, live gains and limits, Set reference and Home buttons, and characterization.
 
 Autos come from two places, and both appear in the same chooser:
 
@@ -60,6 +65,42 @@ Path events (`EventTrigger` in Java, `event_trigger` in drawn paths) run actions
 
 Set `TUNING_MODE` in [Constants.java](src/main/java/first/robot/Constants.java) during tuning. AdvantageScope can edit the three BLine P gains under `/Tuning/BLine`. AdvantageKit records the edits and reports effective gains under `Auto/Tuning`. BLine drives at translation kP × remaining distance and then limits acceleration, so a path stops without overshoot only if its max velocity is at most 2 × max acceleration / kP. Change these together. A nonzero minimum velocity on a path's last element makes BLine pass through the end instead of stopping. BLine also does not slow for corners, so a sharp corner at speed overshoots; wrap such a path in `PathCorners.limit(...)` to cap the speed into its sharp corners. [AutoPaths.java](src/main/java/first/robot/auto/AutoPaths.java) has the details. Use the same tuning-mode setting when replaying a run.
 
+To turn while translating, place a profiled `RotationTarget` with the starting heading where the turn should begin. Follow it with a non-profiled target for the new heading so BLine requests that heading as soon as it passes the first target. Place the turn where the bumper sweep has clearance. Check the actual heading and field clearance in simulation for the paths you author. [BLine rotation targets](https://docs.bline.run/concepts/key-parameters/)
+
+### View autonomous paths in AdvantageScope
+
+Open 2D Field, select the 2026 welded field, and set Coordinate System to **Automatic** or **Blue Wall**. Drag these fields from the live connection or a WPILOG into the Poses list. [AdvantageScope 2D Field](https://docs.advantagescope.org/tab-reference/2d-field/) · [Coordinate systems](https://docs.advantagescope.org/more-features/coordinate-systems/)
+
+| Field | Object type | What it shows |
+| --- | --- | --- |
+| `Auto/Path` | **Trajectory** | The route through the BLine translation points. |
+| `Auto/Waypoints` | **Arrow (Center)** | A marker at each translation point. The arrows indicate path direction. |
+| `Odometry/Robot` | **Robot** | Estimated robot position and heading. |
+
+Out and Back publishes both legs when the routine starts. To preview your full route, build the paths once and pass them to `auto.previewRemaining(out, back)` before following those same path objects. If the routine branches, call `previewRemaining` with the new upcoming paths. The display retains the legs already started. Routines that call only `follow` build up the route a leg at a time. The route uses the current alliance's field coordinates and clears when autonomous ends.
+
+Add `FollowPath/pathTranslations` as another Trajectory to see only the most recently started leg. For dots on a separate plot, add `Auto/Path` to the Points tab. [AdvantageScope Points](https://docs.advantagescope.org/tab-reference/points/)
+
+### Preview scoring and intake poses in AdvantageScope
+
+In `Autos.java`, declare each ghost with a waypoint, a display name, and the robot-relative component poses for that mechanism goal. Use the same goal-to-component calculation your robot model already uses, passing in the scoring setpoints so the ghost stays in the scoring pose during and after the shot.
+
+```java
+// Import first.robot.auto.WaypointGhost when declaring ghosts outside this package.
+// scoreComponents is a Pose3d[] for your SCORE setpoints, in CAD component order.
+auto.previewGhosts(toScore, WaypointGhost.end("Score", scoreComponents));
+auto.previewRemaining(toPickup, toScore);
+// Drive these same path objects and run the usual mechanism commands in between.
+```
+
+Use `new WaypointGhost(0, "Score", scoreComponents)` for the first waypoint, such as a preload. Waypoint indices count BLine `Waypoint` elements from zero. Each has an authored position and heading. A ghost name can appear at multiple waypoints with the same component poses. Give each distinct mechanism goal its own name.
+
+1. Load a robot model with articulated components, then run an auto that declares ghosts. The fields first appear when that auto publishes its route.
+2. In **3D Field**, add `RealOutputs/Auto/MechanismGoals/Score/RobotPoses` as a **Ghost** and select your robot model.
+3. Drag `Score/ComponentPoses` onto the ghost and select **Component**. Repeat for each named goal. [AdvantageScope 3D components](https://docs.advantagescope.org/tab-reference/3d-field/#3d-components)
+
+Ghosts follow the route preview, including alliance flipping and fallback updates. They remain visible for legs already started and clear when autonomous ends. Each ghost is a visualization of the declared setpoints. Mechanism commands still run through the robot's normal control code.
+
 ## Practice diagnostics
 
 AdvantageScope shows the active commands under `Commands/Active`, loop phase durations under `LoggedTracer`, Choreographer goals and states, and drivetrain stator current under `Diagnostics/Drive`. The current total sums the logged motor measurements. The Driver Station alert reports low battery voltage after two seconds disabled.
@@ -67,6 +108,10 @@ AdvantageScope shows the active commands under `Commands/Active`, loop phase dur
 ## Adding a mechanism
 
 [subsystems/example](src/main/java/first/robot/subsystems/example) is a starter for a closed-loop position mechanism, shown as a two-motor pivot with simulation IO. Copy and rename it, then replace its placeholder constants. It shows the IO split, an alert per motor for disconnect and overtemperature, a [`GoalTimeout`](src/main/java/first/robot/util/GoalTimeout.java) alert for a goal not reached in time, and setpoint-vs-measured tracking error under `Diagnostics/<Mechanism>/`. When a coordinator checks whether a mechanism reached a newly requested position, compare against that request with `isNear(goal)`, not `atGoal()`. Right after a request, `atGoal()` still checks last loop's goal, so a wait on it would pass instantly. The [package documentation](src/main/java/first/robot/subsystems/example/package-info.java) explains the pattern. Requests reach a mechanism through the [Choreographer](src/main/java/first/robot/subsystems/Choreographer.java), which accepts each request only from the source (`DRIVER` or `AUTO`) that owns the current state, and returns latched requests such as running rollers to stopped whenever the owner changes. Driver controls and routines use the same calls. `ExampleRollers` in the same package detects a game piece from motor current: while intaking, stator current stays above a threshold with roller speed below one, after a spin-up window and a short confirm time; ejecting clears it. It uses only logged inputs, so it replays. Measure the thresholds with real game pieces. `RobotContainer` does not construct the examples.
+
+## Isolated mechanism bring-up
+
+The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable real IO for Talon FX (Kraken) or SPARK MAX/Flex (NEO, NEO 550, Vortex). They are dormant during normal startup. Bench mode boots only one of them: run `.\tools\sim\watch.ps1 -Gui -Bench PIVOT` in simulation, or set `Bench.AXIS` for the robot. Gains, limits, and tests are edited live in Elastic's Bench tab, with buttons to set the reference, home against a hard stop, and copy fitted gains in. Four characterization runs produce candidate PIDF gains, and a characterized profile becomes the simulator's plant. Bench mode lives in `first.robot.bench` with one hook in `Robot` and one in `Constants.CheckDeploy`, so it is easy to remove. See [bench mode](docs/robot/bench.md).
 
 ## CAD models
 

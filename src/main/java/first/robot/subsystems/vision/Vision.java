@@ -56,6 +56,14 @@ public class Vision {
     return inputs[cameraIndex].latestTargetObservation.tx();
   }
 
+  public boolean cameraConnected(int index) {
+    return inputs[index].connected;
+  }
+
+  public int cameraCount() {
+    return inputs.length;
+  }
+
   public void periodic() {
     for (int i = 0; i < io.length; i++) {
       io[i].updateInputs(inputs[i]);
