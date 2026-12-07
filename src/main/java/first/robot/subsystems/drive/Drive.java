@@ -90,6 +90,14 @@ public class Drive extends FullSubsystem {
     }
   }
 
+  public String moduleConnectionStatus(int index) {
+    return modules[index].connectionStatus();
+  }
+
+  public boolean gyroConnected() {
+    return gyroInputs.connected;
+  }
+
   @Override
   public void periodic() {
     odometryLock.lock(); // Prevents odometry updates while reading data

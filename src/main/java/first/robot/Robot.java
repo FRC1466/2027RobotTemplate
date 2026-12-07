@@ -24,6 +24,9 @@ public class Robot extends LoggedRobot {
     Logger.recordMetadata("ProjectName", "1466 TalonFX Swerve");
     recordBuildMetadata();
     Logger.recordMetadata("RuntimeMode", Constants.currentMode.name());
+    Logger.recordMetadata(
+        "OperatingProfile",
+        Constants.BENCH_AXIS == null ? "Full robot" : "Bench " + Constants.BENCH_AXIS.name());
     Logger.recordMetadata("TuningMode", Boolean.toString(Constants.TUNING_MODE));
     switch (Constants.currentMode) {
       case REAL -> {

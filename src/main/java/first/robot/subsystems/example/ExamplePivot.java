@@ -14,8 +14,8 @@ import org.wpilib.util.Alert.Level;
 public class ExamplePivot extends FullSubsystem {
   private final ExamplePivotIO io;
   private final ExamplePivotIOInputsAutoLogged inputs = new ExamplePivotIOInputsAutoLogged();
-  private final Alert[] disconnectedAlerts = new Alert[MOTOR_NAMES.length];
-  private final Alert[] hotAlerts = new Alert[MOTOR_NAMES.length];
+  private final Alert[] disconnectedAlerts;
+  private final Alert[] hotAlerts;
   private final GoalTimeout goalTimeout =
       new GoalTimeout("ExamplePivotGoalTimeout", "Pivot has not reached its goal. Holding goal.");
 
@@ -34,7 +34,9 @@ public class ExamplePivot extends FullSubsystem {
 
   public ExamplePivot(ExamplePivotIO io) {
     this.io = io;
-    for (int i = 0; i < MOTOR_NAMES.length; i++) {
+    disconnectedAlerts = new Alert[io.motorCount()];
+    hotAlerts = new Alert[io.motorCount()];
+    for (int i = 0; i < disconnectedAlerts.length; i++) {
       String name = MOTOR_NAMES[i];
       disconnectedAlerts[i] =
           new Alert(
@@ -53,7 +55,7 @@ public class ExamplePivot extends FullSubsystem {
   public void periodic() {
     io.updateInputs(inputs);
     Logger.processInputs("ExamplePivot", inputs);
-    for (int i = 0; i < MOTOR_NAMES.length; i++) {
+    for (int i = 0; i < disconnectedAlerts.length; i++) {
       // A motor missing from the inputs, such as with a no-op IO, counts as disconnected.
       disconnectedAlerts[i].set(i >= inputs.connected.length || !inputs.connected[i]);
       hotAlerts[i].set(i < inputs.tempCelsius.length && inputs.tempCelsius[i] > HOT_MOTOR_CELSIUS);

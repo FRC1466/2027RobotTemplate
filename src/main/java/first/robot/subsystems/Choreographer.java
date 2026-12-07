@@ -4,6 +4,7 @@ import first.robot.subsystems.drive.Drive;
 import java.util.ArrayList;
 import java.util.List;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
@@ -106,6 +107,8 @@ public final class Choreographer {
   private final Alert controllerAlert =
       new Alert("DriverController", "Driver controller on port 0 is disconnected.", Level.MEDIUM);
   private State state = State.IDLE;
+  private int transitionCount;
+  private Goal lastGoal = Goal.IDLE;
 
   public Choreographer(Drive drive) {
     this.drive = drive;
@@ -121,6 +124,10 @@ public final class Choreographer {
         autoEnabled
             ? Goal.AUTONOMOUS
             : teleopEnabled ? Goal.DRIVER_CONTROL : testEnabled ? Goal.CHARACTERIZATION : Goal.IDLE;
+    if (transitionCount == 0) {
+      Logger.recordOutput("Choreographer/Transition/Reason", "Waiting for first mode change");
+    }
+    State previous = state;
     state =
         switch (goal) {
           case IDLE -> State.IDLE;
@@ -132,6 +139,18 @@ public final class Choreographer {
         };
     controllerAlert.set(state == State.WAITING_FOR_CONTROLLER);
     var owner = owner();
+    if (state != previous || owner != lastOwner || goal != lastGoal) {
+      Logger.recordOutput("Choreographer/Transition/PreviousState", previous.name());
+      Logger.recordOutput("Choreographer/Transition/State", state.name());
+      Logger.recordOutput("Choreographer/Transition/PreviousOwner", ownerName(lastOwner));
+      Logger.recordOutput("Choreographer/Transition/Owner", ownerName(owner));
+      Logger.recordOutput(
+          "Choreographer/Transition/Reason",
+          transitionReason(previous, state, goal.name(), goal != lastGoal));
+      Logger.recordOutput("Choreographer/Transition/TimestampSeconds", Timer.getTimestamp());
+      Logger.recordOutput("Choreographer/Transition/Count", ++transitionCount);
+    }
+    lastGoal = goal;
     if (owner != lastOwner) {
       for (var request : requests) {
         if (request.resetOnOwnerChange) {
@@ -144,6 +163,25 @@ public final class Choreographer {
     Logger.recordOutput("Choreographer/Goal", goal);
     Logger.recordOutput("Choreographer/State", state);
     return state;
+  }
+
+  static String transitionReason(State previous, State next, String goal, boolean goalChanged) {
+    if (next == State.IDLE) return "Disabled";
+    if (next == State.WAITING_FOR_CONTROLLER)
+      return goalChanged
+          ? "Requested " + goal + " with controller disconnected"
+          : "Controller disconnected";
+    if (previous == State.WAITING_FOR_CONTROLLER && !goalChanged) return "Controller reconnected";
+    return switch (next) {
+      case AUTONOMOUS -> "Entered autonomous";
+      case DRIVER_CONTROL -> "Entered teleop";
+      case CHARACTERIZATION -> "Entered Utility";
+      default -> throw new IllegalArgumentException("Unexpected state: " + next);
+    };
+  }
+
+  private static String ownerName(Source source) {
+    return source == null ? "None" : source.name();
   }
 
   /** The source that owns mechanisms in the current state, or null when nobody does. */

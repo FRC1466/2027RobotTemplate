@@ -162,7 +162,7 @@ tasks.named('check') {
 
 def checkConstantsDeploy = tasks.register('checkConstantsDeploy', JavaExec) {
     group = 'verification'
-    description = 'Checks that the configured robot is ready for a real-drive deploy.'
+    description = 'Checks that the selected robot or bench profile is ready for a real deploy.'
     dependsOn compileRobot, validateAutos
     classpath = robotCheckClasspath
     mainClass = 'first.robot.Constants$CheckDeploy'
