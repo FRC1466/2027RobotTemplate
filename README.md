@@ -7,6 +7,7 @@ Java 25 project for SystemCore with WPILib 2027.0.0 Alpha 8, Commands v3, Advant
 - Open this folder in WPILib VS Code with Java 25 selected. Run `.\gradlew.bat build` on Windows or `./gradlew build` on macOS or Linux.
 - Use `spotlessApply` to format Java. The build checks formatting and runs `validateAutos`, which uses BLine to validate every Java-defined and drawn path.
 - Run WPILib's **Simulate Robot Code** and select the GUI extension for interactive teleop. Desktop simulation uses Gradle's `run` task, publishes to NetworkTables, and writes WPILOG files to `logs/`.
+- On Windows, use **Terminal → Run Task → Sim: run and restart on save** for iteration. Pick the GUI variant for simulated Driver Station controls, or run `.\tools\sim\watch.ps1 -Gui`. It rebuilds after saves under `src/main`, `vendordeps`, or `build.gradle` and keeps the previous simulator running if compilation fails. Press `r` to restart or `q` to quit.
 - To replay a log, set `AKIT_LOG_PATH` to the absolute WPILOG path and run `.\gradlew.bat run` or `./gradlew run`. Leave HAL simulation extensions disabled. AdvantageKit writes the replay outputs to a sibling file with the `_sim` suffix. Clear the variable to resume ordinary simulation.
 - The AdvantageScope metadata tab shows the packaged build date, Git commit, branch, and working-tree status. Copies outside a Git checkout report Git details as unknown.
 
