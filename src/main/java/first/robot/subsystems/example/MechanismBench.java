@@ -105,7 +105,7 @@ public final class MechanismBench extends FullSubsystem {
         selected,
         selectIO(
             mode,
-            () -> new MechanismIOTalonFX(selected),
+            () -> BenchIO.hardware(selected),
             () -> new MechanismIOSim(selected),
             () -> new BenchIO() {}));
   }
@@ -173,8 +173,16 @@ public final class MechanismBench extends FullSubsystem {
     Logger.recordOutput("Bench/RequestedVolts", requestedVolts);
     Logger.recordOutput("Bench/Fit", result.summary());
     Logger.recordOutput("Bench/CandidatePIDF", gains == null ? "" : gains.display());
+    boolean talon =
+        profile.wiring() == null
+            || profile.wiring().controller() == BenchProfile.Controller.TALON_FX;
     Logger.recordOutput(
-        "Bench/TalonVoltageSlot", gains == null ? "" : gains.forTalon(unitsPerRotation).slot());
+        "Bench/TalonVoltageSlot",
+        gains == null
+            ? ""
+            : talon
+                ? gains.forTalon(unitsPerRotation).slot()
+                : "Not used: MechanismIOSpark converts the mechanism-unit gains for the SPARK");
     Logger.recordOutput("Bench/GainUnits", "V, " + profile.axis().units + ", seconds");
   }
 
@@ -204,7 +212,7 @@ public final class MechanismBench extends FullSubsystem {
       if (!configurationAttempted && healthy) {
         configurationAttempted = true;
         configured = io.configure(limits, profile.reviewedGains());
-        if (!configured) reject("Talon configuration failed; resubmit limits to retry");
+        if (!configured) reject("Motor configuration failed; resubmit limits to retry");
       }
       if (!limitRequest.equals(previousLimitRequest)) applyLimits(limitRequest, healthy);
       if (!testRequest.equals(previousTestRequest)) {

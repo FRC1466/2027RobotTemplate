@@ -1,17 +1,17 @@
 package first.robot.subsystems.example;
 
-/** Adapts the profiled Talon FX mechanism IO to the existing pivot template. */
-public final class ExamplePivotIOTalonFX implements ExamplePivotIO {
+/** Adapts the real mechanism IO (Talon FX or SPARK, from the profile) to the pivot template. */
+public final class ExamplePivotIOHardware implements ExamplePivotIO {
   private final BenchProfile profile;
   private final BenchIO io;
   private final BenchIO.BenchIOInputs motor = new BenchIO.BenchIOInputs();
   private boolean healthy;
 
-  public ExamplePivotIOTalonFX(BenchProfile profile) {
+  public ExamplePivotIOHardware(BenchProfile profile) {
     if (profile.axis() != BenchProfile.Axis.PIVOT)
       throw new IllegalArgumentException("Expected pivot profile");
     this.profile = profile;
-    io = new MechanismIOTalonFX(profile);
+    io = BenchIO.hardware(profile);
   }
 
   /** Call while disabled, with the pivot secured at the known angle above horizontal. */

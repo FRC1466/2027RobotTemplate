@@ -36,4 +36,13 @@ public interface BenchIO {
   }
 
   default void neutral() {}
+
+  /** Real IO for the profile's motor controller: Talon FX (Kraken) or SPARK (NEO, Vortex). */
+  static BenchIO hardware(BenchProfile profile) {
+    profile.validateReal();
+    return switch (profile.wiring().controller()) {
+      case TALON_FX -> new MechanismIOTalonFX(profile);
+      case SPARK_MAX, SPARK_FLEX -> new MechanismIOSpark(profile);
+    };
+  }
 }
