@@ -1,23 +1,25 @@
 package first.robot.subsystems.example;
 
+import first.robot.subsystems.mechanism.MechanismIO;
+import first.robot.subsystems.mechanism.MechanismProfile;
+
 /** Adapts the real mechanism IO (Talon FX or SPARK, from the profile) to the pivot template. */
 public final class ExamplePivotIOHardware implements ExamplePivotIO {
-  private final BenchProfile profile;
-  private final BenchIO io;
-  private final BenchIO.BenchIOInputs motor = new BenchIO.BenchIOInputs();
+  private final MechanismProfile profile;
+  private final MechanismIO io;
+  private final MechanismIO.MechanismIOInputs motor = new MechanismIO.MechanismIOInputs();
   private boolean healthy;
 
-  public ExamplePivotIOHardware(BenchProfile profile) {
-    if (profile.axis() != BenchProfile.Axis.PIVOT)
+  public ExamplePivotIOHardware(MechanismProfile profile) {
+    if (profile.axis() != MechanismProfile.Axis.PIVOT)
       throw new IllegalArgumentException("Expected pivot profile");
     this.profile = profile;
-    io = BenchIO.hardware(profile);
+    io = MechanismIO.hardware(profile);
   }
 
   /** Call while disabled, with the pivot secured at the known angle above horizontal. */
   public boolean referenceAtKnownPosition() {
-    return io.configure(profile.limits(), profile.reviewedGains())
-        && io.reference(profile.reference());
+    return io.configure(profile.limits(), profile.gains()) && io.reference(profile.reference());
   }
 
   @Override
@@ -48,7 +50,7 @@ public final class ExamplePivotIOHardware implements ExamplePivotIO {
 
   @Override
   public void runPosition(double positionRad) {
-    if (!healthy || profile.reviewedGains() == null || !io.setpoint(positionRad)) io.neutral();
+    if (!healthy || profile.gains() == null || !io.setpoint(positionRad)) io.neutral();
   }
 
   @Override

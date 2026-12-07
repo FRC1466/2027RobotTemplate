@@ -1,8 +1,9 @@
-package first.robot.subsystems.example;
+package first.robot.subsystems.mechanism;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
@@ -16,7 +17,7 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
 /** Talon FX leader and optional follower for an elevator, pivot, or roller. */
-public final class MechanismIOTalonFX implements BenchIO {
+public final class MechanismIOTalonFX implements MechanismIO {
   private static final double MAX_SIGNAL_AGE = 0.10;
 
   private record Motor(
@@ -36,7 +37,7 @@ public final class MechanismIOTalonFX implements BenchIO {
     }
   }
 
-  private final BenchProfile profile;
+  private final MechanismProfile profile;
   private final Motor[] motors;
   private final TalonFX leader;
   private final double unitsPerRotation;
@@ -51,9 +52,9 @@ public final class MechanismIOTalonFX implements BenchIO {
   private boolean following;
   private boolean referenceValid;
   private boolean configured;
-  private BenchProfile.Limits limits;
+  private MechanismProfile.Limits limits;
 
-  public MechanismIOTalonFX(BenchProfile profile) {
+  public MechanismIOTalonFX(MechanismProfile profile) {
     profile.validateReal();
     this.profile = profile;
     var wiring = profile.wiring();
@@ -72,11 +73,11 @@ public final class MechanismIOTalonFX implements BenchIO {
         new Follower(
             wiring.leader(),
             wiring.followerOpposed() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned);
-    configure(profile.limits(), profile.reviewedGains());
+    configure(profile.limits(), profile.gains());
   }
 
   @Override
-  public void updateInputs(BenchIOInputs inputs) {
+  public void updateInputs(MechanismIOInputs inputs) {
     if (inputs.connected.length != motors.length) {
       inputs.connected = new boolean[motors.length];
       inputs.faults = new int[motors.length];
@@ -119,7 +120,7 @@ public final class MechanismIOTalonFX implements BenchIO {
   }
 
   @Override
-  public boolean configure(BenchProfile.Limits limits, BenchProfile.Gains gains) {
+  public boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     neutral();
     configured = false;
     this.limits = limits;
@@ -137,28 +138,39 @@ public final class MechanismIOTalonFX implements BenchIO {
       return false;
 
     config.Feedback.SensorToMechanismRatio = profile.wiring().motorRotationsPerMechanismRotation();
-    config.MotionMagic.MotionMagicCruiseVelocity = limits.speed() / unitsPerRotation;
+    config.MotionMagic.MotionMagicCruiseVelocity = limits.profileSpeed() / unitsPerRotation;
     config.MotionMagic.MotionMagicAcceleration = limits.acceleration() / unitsPerRotation;
     config.SoftwareLimitSwitch.ForwardSoftLimitEnable = profile.axis().bounded();
     config.SoftwareLimitSwitch.ReverseSoftLimitEnable = profile.axis().bounded();
     config.SoftwareLimitSwitch.ForwardSoftLimitThreshold = limits.upper() / unitsPerRotation;
     config.SoftwareLimitSwitch.ReverseSoftLimitThreshold = limits.lower() / unitsPerRotation;
-    config.Slot0.GravityType =
-        profile.axis() == BenchProfile.Axis.PIVOT
-            ? GravityTypeValue.Arm_Cosine
-            : GravityTypeValue.Elevator_Static;
-    if (gains != null) {
-      var slot = gains.forTalon(unitsPerRotation);
-      config.Slot0.withKP(slot.kP())
-          .withKI(slot.kI())
-          .withKD(slot.kD())
-          .withKS(slot.kS())
-          .withKV(slot.kV())
-          .withKA(slot.kA())
-          .withKG(slot.kG());
-    }
+    writeSlot(config.Slot0, gains);
     configured = leader.getConfigurator().apply(config, 0.1).isOK();
     return configured;
+  }
+
+  @Override
+  public boolean updateGains(MechanismProfile.Gains gains) {
+    // Applying only Slot0 leaves the active control request running.
+    var slot = new Slot0Configs();
+    writeSlot(slot, gains);
+    return leader.getConfigurator().apply(slot, 0.05).isOK();
+  }
+
+  private void writeSlot(Slot0Configs slot, MechanismProfile.Gains gains) {
+    slot.GravityType =
+        profile.axis() == MechanismProfile.Axis.PIVOT
+            ? GravityTypeValue.Arm_Cosine
+            : GravityTypeValue.Elevator_Static;
+    if (gains == null) return;
+    var talon = gains.forTalon(unitsPerRotation);
+    slot.withKP(talon.kP())
+        .withKI(talon.kI())
+        .withKD(talon.kD())
+        .withKS(talon.kS())
+        .withKV(talon.kV())
+        .withKA(talon.kA())
+        .withKG(talon.kG());
   }
 
   @Override
@@ -195,7 +207,7 @@ public final class MechanismIOTalonFX implements BenchIO {
       double position = Math.clamp(target, limits.lower(), limits.upper());
       return leader.setControl(positionControl.withPosition(position / unitsPerRotation)).isOK();
     }
-    double speed = Math.clamp(target, -limits.speed(), limits.speed());
+    double speed = Math.clamp(target, -limits.profileSpeed(), limits.profileSpeed());
     return leader
         .setControl(
             velocityControl

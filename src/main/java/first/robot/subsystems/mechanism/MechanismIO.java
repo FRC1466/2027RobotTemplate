@@ -1,11 +1,14 @@
-package first.robot.subsystems.example;
+package first.robot.subsystems.mechanism;
 
 import org.littletonrobotics.junction.AutoLog;
 
-/** Shared mechanism-side IO for the templates and the isolated Utility controller. */
-public interface BenchIO {
+/**
+ * Hardware boundary for one elevator, pivot or roller in mechanism units. Used by the example
+ * subsystems and by bench mode. {@link #hardware} picks the adapter for the profile's controller.
+ */
+public interface MechanismIO {
   @AutoLog
-  class BenchIOInputs {
+  class MechanismIOInputs {
     public boolean[] connected = {};
     public int[] faults = {};
     public boolean referenceLost;
@@ -17,12 +20,19 @@ public interface BenchIO {
     public double[] temperatureCelsius = {};
   }
 
-  default void updateInputs(BenchIOInputs inputs) {}
+  default void updateInputs(MechanismIOInputs inputs) {}
 
-  default boolean configure(BenchProfile.Limits limits, BenchProfile.Gains gains) {
+  /** Applies limits and gains. Stops the motor first. */
+  default boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     return true;
   }
 
+  /** Changes gains without stopping the motor, so they can be tuned during a run. */
+  default boolean updateGains(MechanismProfile.Gains gains) {
+    return true;
+  }
+
+  /** Declares the current position to be {@code position}. */
   default boolean reference(double position) {
     return true;
   }
@@ -31,6 +41,7 @@ public interface BenchIO {
     return true;
   }
 
+  /** Profiled move to a position (elevator, pivot) or velocity (roller). */
   default boolean setpoint(double reference) {
     return true;
   }
@@ -38,7 +49,7 @@ public interface BenchIO {
   default void neutral() {}
 
   /** Real IO for the profile's motor controller: Talon FX (Kraken) or SPARK (NEO, Vortex). */
-  static BenchIO hardware(BenchProfile profile) {
+  static MechanismIO hardware(MechanismProfile profile) {
     profile.validateReal();
     return switch (profile.wiring().controller()) {
       case TALON_FX -> new MechanismIOTalonFX(profile);

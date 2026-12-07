@@ -2,7 +2,6 @@ package first.robot;
 
 import first.robot.auto.AutoRoutines;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.example.MechanismBench;
 import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.VisionConstants;
 import java.util.StringJoiner;
@@ -32,30 +31,15 @@ final class RobotReadiness {
     return inputs.controllerConnected ? "Connected" : "Disconnected";
   }
 
-  void update(
-      Drive drive,
-      DriveControls controls,
-      Vision vision,
-      AutoRoutines autos,
-      MechanismBench bench,
-      String benchError) {
-    boolean benchSelected = bench != null || benchError != null;
+  void update(Drive drive, DriveControls controls, Vision vision, AutoRoutines autos) {
     boolean simulation = Constants.currentMode == Constants.Mode.SIM;
-    Logger.recordOutput(
-        KEY + "Profile",
-        (benchSelected
-                ? "Bench " + (bench == null ? Constants.BENCH_AXIS : bench.axis())
-                : "Full robot")
-            + " / "
-            + Constants.currentMode.name());
+    Logger.recordOutput(KEY + "Profile", "Full robot / " + Constants.currentMode.name());
     Logger.recordOutput(
         KEY + "Drive",
-        drive != null
-            ? (simulation ? "Simulated" : "Configured")
-            : benchSelected ? "Unavailable in bench mode" : "Disabled in configuration");
+        drive != null ? (simulation ? "Simulated" : "Configured") : "Disabled in configuration");
     String controller =
         controls == null
-            ? (bench == null ? standaloneControllerStatus() : bench.controllerStatus())
+            ? standaloneControllerStatus()
             : controls.connected() ? "Connected" : "Disconnected";
     Logger.recordOutput(KEY + "Controller", controller);
     Logger.recordOutput(
@@ -99,9 +83,7 @@ final class RobotReadiness {
             ? "Unavailable"
             : cameras.length() == 0 ? "Not configured" : cameras.toString());
     String summary;
-    if (benchError != null) summary = benchError;
-    else if (bench != null) summary = bench.status();
-    else if (blocker != null) summary = blocker;
+    if (blocker != null) summary = blocker;
     else if (cameraWarning) summary = "Drive ready; check camera connections";
     else summary = simulation ? "Simulation ready" : "Drive ready";
     Logger.recordOutput(KEY + "Summary", summary);

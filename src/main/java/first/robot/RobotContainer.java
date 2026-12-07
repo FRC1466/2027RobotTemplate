@@ -10,8 +10,6 @@ import first.robot.subsystems.drive.GyroIOPigeon2;
 import first.robot.subsystems.drive.ModuleIO;
 import first.robot.subsystems.drive.ModuleIOSim;
 import first.robot.subsystems.drive.ModuleIOTalonFX;
-import first.robot.subsystems.example.BenchProfile;
-import first.robot.subsystems.example.MechanismBench;
 import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.VisionConstants;
 import first.robot.subsystems.vision.VisionIO;
@@ -25,10 +23,8 @@ import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
 /** Wires up subsystems, their IO, driver controls, and autonomous routines. */
-public final class RobotContainer {
+public final class RobotContainer implements RobotLoop {
   private final Drive drive;
-  private final MechanismBench bench;
-  private final String benchError;
   private final RobotReadiness readiness = new RobotReadiness();
   private final DriveControls controls;
   private final AutoRoutines autos;
@@ -42,36 +38,6 @@ public final class RobotContainer {
           Level.HIGH);
 
   public RobotContainer() {
-    this(Constants.BENCH_AXIS, Constants.REAL_BENCH_PROFILE);
-  }
-
-  RobotContainer(BenchProfile.Axis benchAxis, BenchProfile realBenchProfile) {
-    if (benchAxis != null) {
-      drive = null;
-      controls = null;
-      autos = null;
-      vision = null;
-      choreographer = null;
-      MechanismBench selected = null;
-      String error = null;
-      try {
-        if (Constants.currentMode == Constants.Mode.REAL) {
-          Constants.validateBenchProfile(benchAxis, realBenchProfile);
-        }
-        selected = MechanismBench.create(benchAxis, realBenchProfile, Constants.currentMode);
-      } catch (IllegalArgumentException invalidProfile) {
-        error = invalidProfile.getMessage();
-        configurationAlert.setText(error);
-        configurationAlert.set(true);
-      }
-      bench = selected;
-      benchError = error;
-      subsystems = selected == null ? List.of() : List.of(selected);
-      Logger.recordOutput("Drive/Configured", false);
-      return;
-    }
-    bench = null;
-    benchError = null;
     drive =
         switch (Constants.currentMode) {
           case REAL ->
@@ -129,7 +95,8 @@ public final class RobotContainer {
     return new Vision(drive::addVisionMeasurement, cameras);
   }
 
-  void periodic() {
+  @Override
+  public void periodic() {
     subsystems.forEach(FullSubsystem::periodic);
     if (drive != null) {
       vision.periodic();
@@ -143,10 +110,11 @@ public final class RobotContainer {
       autos.periodic(state == State.AUTONOMOUS);
       controls.periodic(state);
     }
-    readiness.update(drive, controls, vision, autos, bench, benchError);
+    readiness.update(drive, controls, vision, autos);
   }
 
-  void periodicAfterScheduler() {
+  @Override
+  public void periodicAfterScheduler() {
     if (choreographer != null) {
       choreographer.enforceOutputInterlocks();
       controls.characterize(choreographer.canCharacterize());

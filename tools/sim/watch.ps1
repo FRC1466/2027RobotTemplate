@@ -19,13 +19,22 @@
 .PARAMETER NoWatch
   Build and run once without restarting on changes.
 
+.PARAMETER Bench
+  Boot bench mode for ELEVATOR, PIVOT or ROLLER without editing code (sets FRC_BENCH for the
+  simulator only). Bench.AXIS in code wins when both are set.
+
 .EXAMPLE
   .\tools\sim\watch.ps1 -Gui
+
+.EXAMPLE
+  .\tools\sim\watch.ps1 -Gui -Bench PIVOT
 #>
 param(
   [switch]$Gui,
   [switch]$DriverStation,
-  [switch]$NoWatch
+  [switch]$NoWatch,
+  [ValidateSet('', 'ELEVATOR', 'PIVOT', 'ROLLER')]
+  [string]$Bench = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,6 +112,7 @@ function Start-Sim {
   if ($Gui) { $extensions += Find-Extension 'halsim_gui' }
   if ($DriverStation) { $extensions += Find-Extension 'halsim_ds_socket' }
   $env:HALSIM_EXTENSIONS = $extensions -join ';'
+  $env:FRC_BENCH = $Bench
 
   $javaArgs = @(
     "-Djava.library.path=`"$jniDir`"",
@@ -173,6 +183,7 @@ try {
     exit $sim.ExitCode
   }
 
+  if ($Bench) { Write-Status "Bench mode: $Bench only. Use the Bench tab in Elastic." 'DarkGray' }
   Write-Status 'Watching src/main, build.gradle and vendordeps. Keys: r = restart, q = quit.' 'DarkGray'
   $reportedExit = $false
   while ($true) {

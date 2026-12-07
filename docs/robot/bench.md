@@ -1,38 +1,84 @@
-# Single-mechanism bench bring-up
+# Bench mode: one mechanism, tuned live
 
-The template includes an elevator, pivot, and roller under [subsystems/example](../../src/main/java/first/robot/subsystems/example). Full-robot startup leaves those examples dormant. To use one on the robot, copy or wire that subsystem into the normal container and keep the verified mechanism profile with its constants.
+Bench mode boots a single elevator, pivot, or roller and nothing else. No drivetrain, gyro, camera, vision, or auto code is constructed. Every test setting, limit, and gain is edited from the **Bench** tab in Elastic and applies without a redeploy.
 
-## Select and configure the bench
+## Where it lives
 
-1. Set `BENCH_AXIS` in [Constants.java](../../src/main/java/first/robot/Constants.java) to `ELEVATOR`, `PIVOT`, or `ROLLER`. Leaving it null boots the full-robot template.
-2. In simulation, the selection uses a built-in test model. For real hardware, also supply `REAL_BENCH_PROFILE` as a `BenchProfile` for that axis. Provide the motor controller, the selected CAN bus, leader ID and direction, optional same-bus follower ID and alignment (`-1` means none), motor rotations per mechanism rotation, and mechanism units per mechanism rotation. Use travel in meters per output revolution for an elevator, `2 * Math.PI` for a pivot, and `1.0` for a roller. A bench boot skips every other mechanism, drivetrain, gyro, camera, and auto.
+| What | Where |
+| --- | --- |
+| Selection and real profile | [`bench/Bench.java`](../../src/main/java/first/robot/bench/Bench.java): `AXIS` and `REAL_PROFILE` |
+| Bench logic, dashboard inputs, characterization | [`first.robot.bench`](../../src/main/java/first/robot/bench) |
+| Motor IO shared with robot subsystems | [`first.robot.subsystems.mechanism`](../../src/main/java/first/robot/subsystems/mechanism): `MechanismProfile`, `MechanismIO`, `MechanismIOTalonFX`, `MechanismIOSpark`, `MechanismIOSim` |
+| Hooks into the robot | `Robot.java` (one `Bench` line picks bench or `RobotContainer`) and `Constants.CheckDeploy` (one line) |
+| Dashboard | Bench tab in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Bench/` |
+| Tests | [`src/test/java/first/robot/bench`](../../src/test/java/first/robot/bench) |
 
-   | Controller | Motors | Bus value | IDs |
-   | --- | --- | --- | --- |
-   | `TALON_FX` | Kraken X60/X44, Falcon 500 | Phoenix bus name, such as `"canivore"` | 0–62 |
-   | `SPARK_MAX` | NEO, NEO 550 | SystemCore port, `"CAN_S0"` to `"CAN_S4"` | 1–62 |
-   | `SPARK_FLEX` | NEO Vortex | SystemCore port, `"CAN_S0"` to `"CAN_S4"` | 1–62 |
+**Remove bench mode:** delete `first.robot.bench` and its tests, the `Bench` lines in `Robot.java` (keep `new RobotContainer()`) and `Constants.CheckDeploy`, and the Bench tab. The `subsystems/mechanism` package stays because the example subsystems use it.
 
-   ```java
-   // Two Krakens on a 60:1 pivot, follower opposed. The 7-argument Wiring still means Talon FX.
-   new BenchProfile.Wiring(Controller.TALON_FX, "canivore", 20, false, 21, true, 60, 2 * Math.PI)
-   // One NEO on a 3:1 roller on SystemCore port 0.
-   new BenchProfile.Wiring(Controller.SPARK_MAX, "CAN_S0", 30, false, -1, false, 3, 1.0)
-   ```
+**Add it back:** restore the package, then make `Robot` construct `Bench.selected() ? Bench.start() : new RobotContainer()` and have `CheckDeploy` return early when `Bench.checkDeploy()` is true.
 
-   Both adapters expose the same mechanism units, limits, tests, and gains, so the procedure below is the same for either. `BenchIO.hardware(profile)` picks the adapter. The Talon path uses Motion Magic. The SPARK path does not use MAXMotion: a WPILib `TrapezoidProfile` (a ramped velocity for a roller) runs on the robot controller each loop, starting from the measured state, and the SPARK's onboard PID tracks it with `kS + kV·v + kA·a + kG` added as a voltage feedforward. The profiled target is logged as `Bench/Mechanism/Setpoint`. REVLib 2027 no longer scales encoders, so `MechanismIOSpark` applies the gearing in Java and converts the feedback gains to the SPARK's native units (motor rotations, RPM, duty-cycle PID at 12 V compensation, 1 ms loop). SPARK current limits are whole amps (smart current limit). The SPARK gain conversion has unit tests but has not been checked on a real SPARK yet, so start the first setpoint with small gains and travel.
-3. Record verified travel, maximum speed and acceleration, voltage, per-motor stator current, and test duration in the profile. For a bounded axis, supply a known reference position and a stopping margin that covers stopping at the maximum allowed speed. Confirm the setup can safely stop at neutral. Secure or support a gravity-loaded mechanism before testing. Set `reviewedGains` to null until you have a checked gain set.
-4. Run `gradlew.bat checkConstantsDeploy` to check the selected profile. With the selected mechanism on the bench, use the [Elastic starter layout](../../src/main/deploy/elastic-layout.json) and open **Bench**.
+## Select a mechanism
 
-## Run a test
+- **Simulation, no code edit:** run **Terminal → Run Task → Sim: bench one mechanism** and pick the axis, or run `.\tools\sim\watch.ps1 -Gui -Bench PIVOT`. This sets `FRC_BENCH` for the simulator only.
+- **Robot or simulation, in code:** set `Bench.AXIS` to `ELEVATOR`, `PIVOT`, or `ROLLER`. Null boots the full robot. `AXIS` wins over `FRC_BENCH`.
 
-- While disabled, check **Effective limits**. To tighten the envelope, submit a comma-separated replacement in **Edit limits while disabled**. Follow **Limit fields, in order**. Elevator and pivot use lower, upper, speed, acceleration, voltage, current, and duration. Roller starts at speed. Review **Settings status** before enabling. A rejected request leaves the last accepted settings in effect. Session limits reset on restart.
-- For an elevator or pivot, secure the mechanism at the known profile reference and submit `REF 1` while disabled. Use a new number for each confirmation. Verify **Position reference valid** and compare the reported position with the fixture. Pivot zero is horizontal. Positive voltage should move the reported position positive. If the sign, gearing, or stopping behavior is wrong, stop and fix the profile before characterizing.
-- Submit a test while disabled. Use `JOG 1` for a held 1 V jog, `RAMP 3 2` for a ramp at 2 V/s capped at 3 V, `STEP -2` for a constant −2 V step, or `SETPOINT 0.25` for one profiled target. Choose voltages and travel for your fixture. Setpoint values are meters for elevator, radians for pivot, and rotations per second for roller. Setpoint mode requires reviewed gains in code. The acceleration limit sets the closed-loop motion profile. Open-loop ramp and step tests measure acceleration instead of controlling it.
-- Enable **Utility**, release the left bumper on gamepad 0, then press and hold it to run the selected test. Release to stop. Disable before changing the test. Confirm the accepted request and status before each run, especially after an edit was rejected while enabled. Inspect the stop reason if a run ends early.
+On real hardware also set `Bench.REAL_PROFILE`. In simulation it is optional. Without it, a built-in model is used. With it (same axis), the simulator uses the profile's `kS`, `kV`, `kA`, and `kG` as the plant, so a characterized profile simulates the real mechanism. Run `gradlew.bat checkConstantsDeploy` to check the profile before deploying.
 
-## Generate starter gains
+## Write the profile
 
-Collect a forward and reverse ramp and a forward and reverse step under the same session limits. Reposition between passes while disabled or with a supervised bounded jog. Leave enough travel or speed headroom to capture the transient. Travel-margin, speed, and duration stops can produce usable data. Deadman release, disable, or a fault during a pass invalidates that pass. Submit `CLEAR RUNS` in **Reference request** while disabled to start a new set. Changing the session limits also clears earlier passes.
+```java
+// Two Krakens on a 60:1 pivot, follower opposed, resting on a hard stop at -1.2 rad.
+new MechanismProfile(
+    Axis.PIVOT,
+    new MechanismProfile.Wiring(Controller.TALON_FX, "canivore", 20, false, 21, true, 60, 2 * Math.PI),
+    new MechanismProfile.Limits(-1.2, 1.4, 3, 6, 6, 40, 6), // travel, speed, accel, V, A, s
+    -1.2,  // reference: the known position (here, the hard stop)
+    0.05,  // stopping margin before each travel limit
+    true,  // neutral is safe
+    null,  // starting gains; null starts at zero and you tune live
+    new MechanismProfile.Homing(-1.0)); // optional: volts toward the reference stop
 
-Disable after the fourth pass. **Fit quality** shows usable samples and residuals or why a fit was rejected. **Candidate PIDF** gives the estimated `kS`, `kV`, `kA`, and applicable `kG` in mechanism units, with model-derived starter `kP` and `kD` and `kI = 0`. For roller velocity, the feedback target time constant is the smaller of 0.20 s and 75% of the fitted open-loop time constant. **Talon voltage slot** shows the corresponding Phoenix mechanism-rotation values for a Talon FX profile. Copy the mechanism-unit gains into `BenchProfile.Gains` in this order: `kP, kI, kD, kS, kV, kA, kG`. Both the Talon FX and SPARK adapters convert those gains when applying the profile. Inspect the measured traces in AdvantageScope under `Bench/Mechanism`, and validate a reviewed candidate with a small supervised setpoint before using it on the robot.
+// One NEO on a 3:1 roller on SystemCore port 0. No homing for a roller.
+new MechanismProfile(
+    Axis.ROLLER,
+    new MechanismProfile.Wiring(Controller.SPARK_MAX, "CAN_S0", 30, false, -1, false, 3, 1.0),
+    new MechanismProfile.Limits(0, 0, 25, 60, 6, 40, 6), 0, 0, true, null);
+```
+
+| Controller | Motors | Bus value | IDs |
+| --- | --- | --- | --- |
+| `TALON_FX` | Kraken X60/X44, Falcon 500 | Phoenix bus name, such as `"canivore"` | 0–62 |
+| `SPARK_MAX` | NEO, NEO 550 | SystemCore port, `"CAN_S0"` to `"CAN_S4"` | 1–62 |
+| `SPARK_FLEX` | NEO Vortex | SystemCore port, `"CAN_S0"` to `"CAN_S4"` | 1–62 |
+
+Units are meters for an elevator, radians for a pivot (zero is horizontal), and rotations for a roller. `unitsPerMechanismRotation` is travel in meters per output revolution for an elevator, `2 * Math.PI` for a pivot, and `1.0` for a roller. The limits are the verified envelope. The dashboard can tighten them but never widen them. Secure a gravity-loaded mechanism before testing, and confirm it can stop safely at neutral.
+
+The Talon path uses Motion Magic. The SPARK path does not use MAXMotion. A WPILib `TrapezoidProfile` runs on the robot controller each loop, starting from the measured state. The SPARK's PID tracks it with `kS + kV·v + kA·a + kG` added as a voltage feedforward. Profiled moves cruise at 90% of the speed limit, so normal overshoot doesn't trip the speed stop. REVLib 2027 doesn't scale encoders, so `MechanismIOSpark` applies the gearing and converts feedback gains to the SPARK's units. That conversion has unit tests but hasn't been checked on a real SPARK yet, so start with small gains and short moves.
+
+## The Bench tab
+
+| Control | When it applies |
+| --- | --- |
+| **Test** (Jog, Step, Ramp, Setpoint), **Test volts**, **Ramp rate**, **Setpoint** | Read when you press the left bumper. A setpoint target also follows edits while the bumper is held. |
+| **kP … kG** | As soon as they change, even during a run. |
+| **Lower travel … Seconds** | While disabled. Edits made while enabled wait until you disable. **Effective limits** shows what is in force. |
+| **Set reference here** | While disabled. Declares that the mechanism is at the profile reference right now. |
+| **Home** | Arms homing for the next bumper hold. Press again to cancel. |
+| **Use fitted gains** | Copies **Candidate PIDF** into the gain fields, which then apply like a manual edit. |
+| **Clear runs** | Discards collected characterization runs. |
+
+**Next run** says what the next bumper hold will do, or why it's blocked. **Settings status** reports the last accepted or rejected edit. Every dashboard value is an AdvantageKit-logged input, so a log replays exactly what was set.
+
+## Run
+
+1. Enable **Utility**, release the left bumper on gamepad 0, then press and hold it. Release to stop. Each run needs a fresh press.
+2. Establish the position (elevator and pivot). Either hold the mechanism at the reference and press **Set reference here** while disabled, or press **Home** and hold the bumper. Homing drives at the profile's homing voltage, ignoring travel stops because the position is unknown. When the mechanism has been still for 0.25 s, it sets the reference. The current, speed, and duration limits still apply. The reference must be the hard stop that homing drives into. Use a homing voltage that clearly moves the free mechanism, because a mechanism held by friction looks the same as one at the stop. Check **Position reference valid** and compare the reported position with the fixture. Positive voltage should move the position positive.
+3. Run tests. Jog holds a voltage, Step applies one at once, Ramp climbs at the ramp rate up to the test volts, and Setpoint makes a profiled move (needs kP or kV). Travel margin, speed, duration, and current limits stop a run.
+
+## Characterize and tune
+
+Collect a forward and reverse **Ramp** and a forward and reverse **Step** under the same limits. Negative volts give the reverse runs. Reposition between runs as needed. Travel-margin, speed, and duration stops still give usable data. A deadman release, disable, or fault invalidates that run. Changing limits clears earlier runs.
+
+Disable after the fourth run. **Fit quality** shows usable samples and residuals, or why the fit was rejected. **Candidate PIDF** gives `kS`, `kV`, `kA`, and `kG` in mechanism units, plus starter `kP` and `kD`. Press **Use fitted gains**, then run small supervised **Setpoint** moves and adjust the gains live while watching `Bench/Mechanism/Setpoint` against `Bench/Mechanism/Position` in AdvantageScope.
+
+Gains changed on the dashboard last until restart. To keep them, copy **Current gains as Java** into the profile's `gains`. On a Talon, **Talon Slot0** shows the same gains in Phoenix units. Once the profile has characterized feedforward, simulation uses it as the plant. That includes `Bench.REAL_PROFILE` in a sim bench run and any subsystem built with `new MechanismIOSim(profile)`.

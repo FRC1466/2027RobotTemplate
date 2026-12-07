@@ -30,7 +30,7 @@ Release the bumper to stop. Disable, controller loss, a detected sensor or align
 
 Select **Auto Routine** in a WPILib 2027 dashboard with Selectable support before enabling autonomous. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). Do Nothing is the default.
 
-Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the routine chooser and the running routine, status, segment, elapsed time, and robot state. **Bench** is active when an isolated mechanism profile is selected.
+Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the routine chooser and the running routine, status, segment, elapsed time, and robot state. **Bench** runs bench mode: test picker, live gains and limits, Set reference and Home buttons, and characterization.
 
 Autos come from two places, and both appear in the same chooser:
 
@@ -111,7 +111,7 @@ AdvantageScope shows the active commands under `Commands/Active`, loop phase dur
 
 ## Isolated mechanism bring-up
 
-The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable real IO for Talon FX (Kraken) or SPARK MAX/Flex (NEO, NEO 550, Vortex). They are dormant during normal startup. Select one in code to boot only that mechanism, set session limits in Elastic while disabled, then jog, run a setpoint, or collect ramp and step data in Utility mode. The four characterization runs produce candidate PIDF gains for review. See the [bench procedure](docs/robot/bench.md) for configuration, controls, and the hardware checkout.
+The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable real IO for Talon FX (Kraken) or SPARK MAX/Flex (NEO, NEO 550, Vortex). They are dormant during normal startup. Bench mode boots only one of them: run `.\tools\sim\watch.ps1 -Gui -Bench PIVOT` in simulation, or set `Bench.AXIS` for the robot. Gains, limits, and tests are edited live in Elastic's Bench tab, with buttons to set the reference, home against a hard stop, and copy fitted gains in. Four characterization runs produce candidate PIDF gains, and a characterized profile becomes the simulator's plant. Bench mode lives in `first.robot.bench` with one hook in `Robot` and one in `Constants.CheckDeploy`, so it is easy to remove. See [bench mode](docs/robot/bench.md).
 
 ## CAD models
 
