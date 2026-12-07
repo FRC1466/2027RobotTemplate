@@ -47,6 +47,12 @@ public class ExampleRollersIOSim implements ExampleRollersIO {
   }
 
   @Override
+  public void runVelocity(double rotationsPerSecond) {
+    double target = rotationsPerSecond * 2 * Math.PI;
+    setVoltage(target * GEAR_RATIO / GEARBOX.Kv + 0.2 * (target - sim.getAngularVelocity()));
+  }
+
+  @Override
   public void setVoltage(double volts) {
     appliedVolts = Math.clamp(volts, -12.0, 12.0);
   }

@@ -49,6 +49,7 @@ public class ExampleRollers extends FullSubsystem {
       new LoggedTunableNumber("ExampleRollers/EjectClearSeconds", 0.25);
 
   private Request request = Request.STOP;
+  private double velocityRequest = Double.NaN;
   private Request applied = Request.STOP;
   private double appliedSince = 0.0;
   private double stalledSince = Double.NaN;
@@ -107,6 +108,13 @@ public class ExampleRollers extends FullSubsystem {
   /** Request roller output for this loop only. */
   public void request(Request request) {
     this.request = request;
+    velocityRequest = Double.NaN;
+  }
+
+  /** Request velocity for one loop. Piece detection is active only during intake/eject requests. */
+  public void requestVelocity(double rotationsPerSecond) {
+    request = Request.STOP;
+    velocityRequest = rotationsPerSecond;
   }
 
   @Override
@@ -117,7 +125,8 @@ public class ExampleRollers extends FullSubsystem {
           case INTAKE -> intakeVolts.get();
           case EJECT -> ejectVolts.get();
         };
-    io.setVoltage(volts);
+    if (Double.isFinite(velocityRequest)) io.runVelocity(velocityRequest);
+    else io.setVoltage(volts);
     if (request != applied) {
       applied = request;
       appliedSince = Timer.getTimestamp();
@@ -125,6 +134,8 @@ public class ExampleRollers extends FullSubsystem {
     Logger.recordOutput("ExampleRollers/Request", request);
     Logger.recordOutput("ExampleRollers/RequestedVolts", volts);
     Logger.recordOutput("Diagnostics/ExampleRollers/StatorCurrentAmps", inputs.statorCurrentAmps);
+    Logger.recordOutput("ExampleRollers/RequestedVelocityRotPerSec", velocityRequest);
     request = Request.STOP;
+    velocityRequest = Double.NaN;
   }
 }

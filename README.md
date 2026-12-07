@@ -28,6 +28,8 @@ Release the bumper to stop. Disable, controller loss, a detected sensor or align
 
 Select **Auto Routine** in a WPILib 2027 dashboard with Selectable support before enabling autonomous. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). Do Nothing is the default.
 
+Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the routine chooser and the running routine, status, segment, elapsed time, and robot state. **Bench** is active when an isolated mechanism profile is selected.
+
 Autos come from two places, and both appear in the same chooser:
 
 - **Java routines (the normal way).** Define paths as `public static Path name()` methods in [AutoPaths.java](src/main/java/first/robot/auto/AutoPaths.java) and sequence them in [Autos.java](src/main/java/first/robot/auto/Autos.java). A routine can follow several paths, wait, run mechanism commands, wait for a sensor, and stop with a fault when a step fails:
@@ -104,6 +106,10 @@ AdvantageScope shows the active commands under `Commands/Active`, loop phase dur
 ## Adding a mechanism
 
 [subsystems/example](src/main/java/first/robot/subsystems/example) is a starter for a closed-loop position mechanism, shown as a two-motor pivot with simulation IO. Copy and rename it, then replace its placeholder constants. It shows the IO split, an alert per motor for disconnect and overtemperature, a [`GoalTimeout`](src/main/java/first/robot/util/GoalTimeout.java) alert for a goal not reached in time, and setpoint-vs-measured tracking error under `Diagnostics/<Mechanism>/`. When a coordinator checks whether a mechanism reached a newly requested position, compare against that request with `isNear(goal)`, not `atGoal()`. Right after a request, `atGoal()` still checks last loop's goal, so a wait on it would pass instantly. The [package documentation](src/main/java/first/robot/subsystems/example/package-info.java) explains the pattern. Requests reach a mechanism through the [Choreographer](src/main/java/first/robot/subsystems/Choreographer.java), which accepts each request only from the source (`DRIVER` or `AUTO`) that owns the current state, and returns latched requests such as running rollers to stopped whenever the owner changes. Driver controls and routines use the same calls. `ExampleRollers` in the same package detects a game piece from motor current: while intaking, stator current stays above a threshold with roller speed below one, after a spin-up window and a short confirm time; ejecting clears it. It uses only logged inputs, so it replays. Measure the thresholds with real game pieces. `RobotContainer` does not construct the examples.
+
+## Isolated mechanism bring-up
+
+The [mechanism examples](src/main/java/first/robot/subsystems/example) include an elevator, pivot, and roller with simulation and configurable Talon FX IO. They are dormant during normal startup. Select one in code to boot only that mechanism, set session limits in Elastic while disabled, then jog, run a setpoint, or collect ramp and step data in Utility mode. The four characterization runs produce candidate PIDF gains for review. See the [bench procedure](docs/robot/bench.md) for configuration, controls, and the hardware checkout.
 
 ## CAD models
 

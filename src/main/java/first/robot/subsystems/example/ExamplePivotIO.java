@@ -23,6 +23,10 @@ public interface ExamplePivotIO {
     public double[] tempCelsius = new double[] {};
   }
 
+  default int motorCount() {
+    return ExamplePivotConstants.MOTOR_NAMES.length;
+  }
+
   default void updateInputs(ExamplePivotIOInputs inputs) {}
 
   /** Profiled move to the angle goal (Motion Magic on Talon FX hardware). */

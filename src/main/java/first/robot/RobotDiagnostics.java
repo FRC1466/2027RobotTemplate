@@ -49,6 +49,7 @@ final class RobotDiagnostics {
       battery.enabled = RobotState.isEnabled();
     }
     Logger.processInputs("Diagnostics/Battery", battery);
+    Logger.recordOutput("Readiness/BatteryVolts", battery.voltage);
     double now = Timer.getTimestamp();
     if (battery.enabled) {
       disabledSince = Double.NaN;

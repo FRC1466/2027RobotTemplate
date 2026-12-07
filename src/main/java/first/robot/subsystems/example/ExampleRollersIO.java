@@ -16,4 +16,9 @@ public interface ExampleRollersIO {
   default void updateInputs(ExampleRollersIOInputs inputs) {}
 
   default void setVoltage(double volts) {}
+
+  /** Optional velocity control; implementations without it stop. */
+  default void runVelocity(double rotationsPerSecond) {
+    setVoltage(0);
+  }
 }
