@@ -1,5 +1,9 @@
 package first.robot.subsystems.example;
 
+import first.robot.subsystems.mechanism.MechanismIO;
+import first.robot.subsystems.mechanism.MechanismIOInputsAutoLogged;
+import first.robot.subsystems.mechanism.MechanismIOSim;
+import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.util.FullSubsystem;
 import first.robot.util.GoalTimeout;
 import java.util.Arrays;
@@ -12,9 +16,9 @@ import org.wpilib.util.Alert.Level;
  */
 public final class ExampleElevator extends FullSubsystem {
   private static final double TOLERANCE_METERS = 0.01;
-  private final BenchIO io;
-  private final BenchProfile profile;
-  private final BenchIOInputsAutoLogged inputs = new BenchIOInputsAutoLogged();
+  private final MechanismIO io;
+  private final MechanismProfile profile;
+  private final MechanismIOInputsAutoLogged inputs = new MechanismIOInputsAutoLogged();
   private final GoalTimeout timeout =
       new GoalTimeout("ExampleElevatorTimeout", "Elevator did not reach its goal.");
   private final Alert fault =
@@ -24,20 +28,20 @@ public final class ExampleElevator extends FullSubsystem {
   private double goalMeters;
 
   public static ExampleElevator simulated() {
-    var profile = BenchProfile.simulation(BenchProfile.Axis.ELEVATOR);
+    var profile = MechanismProfile.simulation(MechanismProfile.Axis.ELEVATOR);
     var elevator = new ExampleElevator(profile, new MechanismIOSim(profile));
     elevator.referenceAtKnownPosition();
     return elevator;
   }
 
   /** Real elevator on the profile's controller: Talon FX (Kraken) or SPARK (NEO, Vortex). */
-  public static ExampleElevator hardware(BenchProfile profile) {
-    if (profile.axis() != BenchProfile.Axis.ELEVATOR)
+  public static ExampleElevator hardware(MechanismProfile profile) {
+    if (profile.axis() != MechanismProfile.Axis.ELEVATOR)
       throw new IllegalArgumentException("Expected elevator profile");
-    return new ExampleElevator(profile, BenchIO.hardware(profile));
+    return new ExampleElevator(profile, MechanismIO.hardware(profile));
   }
 
-  public ExampleElevator(BenchProfile profile, BenchIO io) {
+  public ExampleElevator(MechanismProfile profile, MechanismIO io) {
     this.profile = profile;
     this.io = io;
     goalMeters = profile.reference();
@@ -46,8 +50,7 @@ public final class ExampleElevator extends FullSubsystem {
   /** Call while disabled, with the elevator secured at its documented reference position. */
   public boolean referenceAtKnownPosition() {
     referenced =
-        io.configure(profile.limits(), profile.reviewedGains())
-            && io.reference(profile.reference());
+        io.configure(profile.limits(), profile.gains()) && io.reference(profile.reference());
     return referenced;
   }
 
@@ -76,7 +79,7 @@ public final class ExampleElevator extends FullSubsystem {
 
   @Override
   public void periodicAfterScheduler() {
-    boolean canRun = referenced && healthy() && profile.reviewedGains() != null;
+    boolean canRun = referenced && healthy() && profile.gains() != null;
     boolean running = canRun && !neutralRequested;
     boolean outputFailed = running && !io.setpoint(goalMeters);
     if (!running || outputFailed) io.neutral();

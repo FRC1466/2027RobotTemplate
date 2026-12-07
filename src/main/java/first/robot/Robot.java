@@ -3,6 +3,7 @@
 
 package first.robot;
 
+import first.robot.bench.Bench;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +17,7 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
 
 public class Robot extends LoggedRobot {
-  private final RobotContainer robotContainer;
+  private final RobotLoop robotLoop;
   private final RobotDiagnostics diagnostics = new RobotDiagnostics();
   private final Scheduler scheduler = Scheduler.getDefault();
 
@@ -24,9 +25,9 @@ public class Robot extends LoggedRobot {
     Logger.recordMetadata("ProjectName", "1466 TalonFX Swerve");
     recordBuildMetadata();
     Logger.recordMetadata("RuntimeMode", Constants.currentMode.name());
-    Logger.recordMetadata(
-        "OperatingProfile",
-        Constants.BENCH_AXIS == null ? "Full robot" : "Bench " + Constants.BENCH_AXIS.name());
+    // Bench mode boots one mechanism instead of the robot. See first.robot.bench.Bench.
+    boolean bench = Bench.selected();
+    Logger.recordMetadata("OperatingProfile", bench ? "Bench " + Bench.axis() : "Full robot");
     Logger.recordMetadata("TuningMode", Boolean.toString(Constants.TUNING_MODE));
     switch (Constants.currentMode) {
       case REAL -> {
@@ -45,7 +46,7 @@ public class Robot extends LoggedRobot {
       }
     }
     Logger.start();
-    robotContainer = new RobotContainer();
+    robotLoop = bench ? Bench.start() : new RobotContainer();
   }
 
   private static void recordBuildMetadata() {
@@ -65,11 +66,11 @@ public class Robot extends LoggedRobot {
   @Override
   public void robotPeriodic() {
     diagnostics.beginLoop();
-    robotContainer.periodic();
+    robotLoop.periodic();
     diagnostics.recordPhase("InputsAndCoordination");
     scheduler.run();
     diagnostics.recordPhase("Commands");
-    robotContainer.periodicAfterScheduler();
+    robotLoop.periodicAfterScheduler();
     diagnostics.recordPhase("Outputs");
     diagnostics.periodic(scheduler);
   }

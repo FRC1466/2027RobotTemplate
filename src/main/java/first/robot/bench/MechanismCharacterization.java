@@ -1,5 +1,6 @@
-package first.robot.subsystems.example;
+package first.robot.bench;
 
+import first.robot.subsystems.mechanism.MechanismProfile;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -16,7 +17,7 @@ final class MechanismCharacterization {
 
   record Sample(double seconds, double position, double velocity, double volts) {}
 
-  record Result(BenchProfile.Gains gains, String summary) {}
+  record Result(MechanismProfile.Gains gains, String summary) {}
 
   private final EnumMap<Pass, List<Sample>> passes = new EnumMap<>(Pass.class);
 
@@ -36,7 +37,7 @@ final class MechanismCharacterization {
     return passes.size();
   }
 
-  Result fit(BenchProfile.Axis axis, double speedLimit) {
+  Result fit(MechanismProfile.Axis axis, double speedLimit) {
     if (completed() != Pass.values().length)
       return new Result(null, completed() + "/4 runs collected");
     int columns = axis.bounded() ? 4 : 3;
@@ -54,7 +55,7 @@ final class MechanismCharacterization {
         if ((reverse ? -velocity : velocity) < minSpeed) continue;
         double acceleration = slope(samples, i);
         if (!Double.isFinite(acceleration)) continue;
-        double gravity = axis == BenchProfile.Axis.PIVOT ? Math.cos(center.position()) : 1.0;
+        double gravity = axis == MechanismProfile.Axis.PIVOT ? Math.cos(center.position()) : 1.0;
         double[] row =
             axis.bounded()
                 ? new double[] {Math.signum(velocity), velocity, acceleration, gravity}
@@ -96,9 +97,9 @@ final class MechanismCharacterization {
     double tau = axis.bounded() ? 0.25 : Math.min(0.20, 0.75 * kA / kV);
     double kP = axis.bounded() ? kA / (tau * tau) : Math.max(0, kA / tau - kV);
     double kD = axis.bounded() ? Math.max(0, 2 * kA / tau - kV) : 0;
-    var gains = new BenchProfile.Gains(kP, 0, kD, kS, kV, kA, kG);
+    var gains = new MechanismProfile.Gains(kP, 0, kD, kS, kV, kA, kG);
     String quality =
-        BenchProfile.format("%s samples, RMSE %.3f V, R² %.3f", counts, rmse, rSquared);
+        MechanismProfile.format("%s samples, RMSE %.3f V, R² %.3f", counts, rmse, rSquared);
     if (!gains.valid() || !(kV > 0 && kA > 0) || !(rSquared >= 0.85)) {
       return new Result(null, "Rejected voltage model: " + quality);
     }

@@ -1,10 +1,10 @@
-package first.robot.subsystems.example;
+package first.robot.bench;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import first.robot.subsystems.example.BenchProfile.Axis;
-import first.robot.subsystems.example.MechanismCharacterization.Pass;
-import first.robot.subsystems.example.MechanismCharacterization.Sample;
+import first.robot.bench.MechanismCharacterization.Pass;
+import first.robot.bench.MechanismCharacterization.Sample;
+import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;

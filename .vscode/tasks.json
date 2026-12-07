@@ -19,6 +19,24 @@
       "isBackground": true,
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "focus": true }
+    },
+    {
+      "label": "Sim: bench one mechanism (with sim GUI)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/sim/watch.ps1", "-Gui", "-Bench", "${input:benchAxis}"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "focus": true }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "benchAxis",
+      "type": "pickString",
+      "description": "Mechanism to bench",
+      "options": ["ELEVATOR", "PIVOT", "ROLLER"],
+      "default": "PIVOT"
     }
   ]
 }

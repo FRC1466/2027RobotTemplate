@@ -1,4 +1,4 @@
-package first.robot.subsystems.example;
+package first.robot.subsystems.mechanism;
 
 import com.revrobotics.PersistMode;
 import com.revrobotics.REVLibError;
@@ -18,23 +18,21 @@ import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.math.trajectory.TrapezoidProfile;
 
 /**
  * SPARK MAX (NEO, NEO 550) or SPARK Flex (NEO Vortex) leader and optional follower for an elevator,
  * pivot, or roller. It exposes the same mechanism-side quantities as {@link MechanismIOTalonFX}.
  *
- * <p>Motion is profiled on the robot controller, not with MAXMotion: a WPILib {@link
- * TrapezoidProfile} (or an acceleration-limited velocity ramp for a roller) advances one loop at a
- * time, the feedforward {@code kS + kV·v + kA·a + kG} is computed here in volts, and the SPARK's
- * onboard PID tracks the profiled position or velocity with that feedforward added. The profile is
- * visible in {@code Bench/Mechanism/Setpoint} and starts from the measured state.
+ * <p>Motion is profiled on the robot controller, not with MAXMotion: a {@link ProfiledReference}
+ * advances one loop at a time, the feedforward {@code kS + kV·v + kA·a + kG} is computed here in
+ * volts, and the SPARK's onboard PID tracks the profiled position or velocity with that feedforward
+ * added. The profile is visible in {@code setpoint} and starts from the measured state.
  *
  * <p>REVLib 2027 removed encoder conversion factors, so the SPARK reports motor rotations and RPM.
  * This class applies the gear ratio and mechanism units exactly once, here. Feedback gains in the
  * profile are in mechanism units and are converted by {@link #sparkGains}.
  */
-public final class MechanismIOSpark implements BenchIO {
+public final class MechanismIOSpark implements MechanismIO {
   /** Voltage compensation makes the SPARK's duty-cycle PID output equal volts / NOMINAL_VOLTS. */
   static final double NOMINAL_VOLTS = 12.0;
 
@@ -47,30 +45,29 @@ public final class MechanismIOSpark implements BenchIO {
   private static final SparkBase.Faults NO_FAULTS = new SparkBase.Faults(0);
   private static final SparkBase.Warnings NO_WARNINGS = new SparkBase.Warnings(0);
 
-  private final BenchProfile profile;
-  private final BenchProfile.Controller controllerType;
+  private final MechanismProfile profile;
+  private final MechanismProfile.Controller controllerType;
   private final SparkBase leader;
   private final SparkBase[] motors;
   private final RelativeEncoder encoder;
   private final SparkClosedLoopController controller;
   private final double unitsPerMotorRotation;
+  private final ProfiledReference reference;
   private boolean configured;
   private boolean referenceValid;
-  private BenchProfile.Limits limits;
-  private BenchProfile.Gains gains;
+  private MechanismProfile.Limits limits;
+  private MechanismProfile.Gains gains;
   private double position;
   private double velocity;
-  private TrapezoidProfile trapezoid;
-  private TrapezoidProfile.State state = new TrapezoidProfile.State();
-  private boolean tracking;
 
-  public MechanismIOSpark(BenchProfile profile) {
+  public MechanismIOSpark(MechanismProfile profile) {
     profile.validateReal();
     var wiring = profile.wiring();
     if (!wiring.controller().rev())
       throw new IllegalArgumentException("Expected a SPARK MAX or SPARK Flex profile");
     this.profile = profile;
     controllerType = wiring.controller();
+    reference = new ProfiledReference(profile.axis());
     CANPort port = CANPort.valueOf(wiring.bus());
     leader = create(controllerType, port, wiring.leader());
     motors =
@@ -81,23 +78,23 @@ public final class MechanismIOSpark implements BenchIO {
     controller = leader.getClosedLoopController();
     unitsPerMotorRotation =
         wiring.unitsPerMechanismRotation() / wiring.motorRotationsPerMechanismRotation();
-    configure(profile.limits(), profile.reviewedGains());
+    configure(profile.limits(), profile.gains());
   }
 
-  private static SparkBase create(BenchProfile.Controller type, CANPort port, int id) {
-    return type == BenchProfile.Controller.SPARK_FLEX
+  private static SparkBase create(MechanismProfile.Controller type, CANPort port, int id) {
+    return type == MechanismProfile.Controller.SPARK_FLEX
         ? new SparkFlex(port, id, MotorType.kBrushless)
         : new SparkMax(port, id, MotorType.kBrushless);
   }
 
   private SparkBaseConfig newConfig() {
-    return controllerType == BenchProfile.Controller.SPARK_FLEX
+    return controllerType == MechanismProfile.Controller.SPARK_FLEX
         ? new SparkFlexConfig()
         : new SparkMaxConfig();
   }
 
   @Override
-  public void updateInputs(BenchIOInputs inputs) {
+  public void updateInputs(MechanismIOInputs inputs) {
     if (inputs.connected.length != motors.length) {
       inputs.connected = new boolean[motors.length];
       inputs.faults = new int[motors.length];
@@ -113,8 +110,11 @@ public final class MechanismIOSpark implements BenchIO {
     inputs.position = position;
     inputs.velocity = velocity;
     boolean bounded = profile.axis().bounded();
+    var state = reference.state();
     inputs.setpoint =
-        tracking ? (bounded ? state.position : state.velocity) : (bounded ? position : velocity);
+        reference.tracking()
+            ? (bounded ? state.position : state.velocity)
+            : (bounded ? position : velocity);
 
     // A SPARK that rebooted loses its non-persisted configuration, follower mode, and encoder
     // position. Report it once, like Phoenix's hasResetOccurred(), and clear the sticky flag so the
@@ -141,14 +141,12 @@ public final class MechanismIOSpark implements BenchIO {
   }
 
   @Override
-  public boolean configure(BenchProfile.Limits limits, BenchProfile.Gains gains) {
+  public boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     neutral();
     configured = false;
     this.limits = limits;
     this.gains = gains;
-    trapezoid =
-        new TrapezoidProfile(
-            new TrapezoidProfile.Constraints(limits.speed(), limits.acceleration()));
+    reference.limits(limits);
     var wiring = profile.wiring();
     int amps = (int) Math.floor(limits.amps());
 
@@ -197,19 +195,32 @@ public final class MechanismIOSpark implements BenchIO {
     return configured;
   }
 
+  @Override
+  public boolean updateGains(MechanismProfile.Gains gains) {
+    // Feedforward is computed here each loop, so it changes immediately. The PID gains go to the
+    // SPARK without waiting for its acknowledgement, so a running loop is not held up.
+    this.gains = gains;
+    var feedback = sparkGains(gains, unitsPerMotorRotation, profile.axis().bounded());
+    var config = newConfig();
+    config.closedLoop.pid(feedback.kP(), feedback.kI(), feedback.kD());
+    return ok(
+        leader.configureAsync(
+            config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters));
+  }
+
   /**
    * Converts mechanism-unit feedback gains (volts per mechanism unit of error) to SPARK native
    * units. Position error is in motor rotations and velocity error in RPM. PID output is a duty
    * cycle that voltage compensation scales to {@link #NOMINAL_VOLTS}; kI and kD act per 1 ms loop.
-   * The feedforward gains are returned unchanged because {@link #feedforward} applies them in
-   * mechanism units.
+   * The feedforward gains are returned unchanged because they are applied in mechanism units on the
+   * robot controller.
    */
-  static BenchProfile.Gains sparkGains(
-      BenchProfile.Gains gains, double unitsPerMotorRotation, boolean positionControl) {
+  static MechanismProfile.Gains sparkGains(
+      MechanismProfile.Gains gains, double unitsPerMotorRotation, boolean positionControl) {
     double unitsPerNativeError =
         positionControl ? unitsPerMotorRotation : unitsPerMotorRotation / 60.0;
     double pid = unitsPerNativeError / NOMINAL_VOLTS;
-    return new BenchProfile.Gains(
+    return new MechanismProfile.Gains(
         gains.kP() * pid,
         gains.kI() * pid * PID_PERIOD_SECONDS,
         gains.kD() * pid / PID_PERIOD_SECONDS,
@@ -217,29 +228,6 @@ public final class MechanismIOSpark implements BenchIO {
         gains.kV(),
         gains.kA(),
         gains.kG());
-  }
-
-  /**
-   * Feedforward volts for a profiled state in mechanism units. Pivot zero is horizontal, so gravity
-   * follows cos(angle); an elevator sees a constant kG; a roller has none.
-   */
-  static double feedforward(
-      BenchProfile.Gains gains,
-      BenchProfile.Axis axis,
-      double position,
-      double velocity,
-      double acceleration) {
-    if (gains == null) return 0;
-    double gravity =
-        switch (axis) {
-          case PIVOT -> gains.kG() * Math.cos(position);
-          case ELEVATOR -> gains.kG();
-          case ROLLER -> 0;
-        };
-    return gains.kS() * Math.signum(velocity)
-        + gains.kV() * velocity
-        + gains.kA() * acceleration
-        + gravity;
   }
 
   @Override
@@ -257,7 +245,7 @@ public final class MechanismIOSpark implements BenchIO {
 
   @Override
   public boolean voltage(double volts) {
-    tracking = false;
+    reference.reset();
     return Double.isFinite(volts)
         && canRun()
         && ok(
@@ -268,29 +256,15 @@ public final class MechanismIOSpark implements BenchIO {
   @Override
   public boolean setpoint(double target) {
     if (!Double.isFinite(target) || !canRun()) {
-      tracking = false;
+      reference.reset();
       return false;
     }
-    if (!tracking) {
-      // Start the profile from where the mechanism actually is.
-      state = new TrapezoidProfile.State(position, velocity);
-      tracking = true;
-    }
     var axis = profile.axis();
-    TrapezoidProfile.State next;
-    if (axis.bounded()) {
-      var goal = new TrapezoidProfile.State(Math.clamp(target, limits.lower(), limits.upper()), 0);
-      next = trapezoid.calculate(LOOP_PERIOD_SECONDS, state, goal);
-    } else {
-      double speed = Math.clamp(target, -limits.speed(), limits.speed());
-      double step = limits.acceleration() * LOOP_PERIOD_SECONDS;
-      next =
-          new TrapezoidProfile.State(
-              0, state.velocity + Math.clamp(speed - state.velocity, -step, step));
-    }
-    double acceleration = (next.velocity - state.velocity) / LOOP_PERIOD_SECONDS;
-    double volts = feedforward(gains, axis, next.position, next.velocity, acceleration);
-    state = next;
+    var next = reference.step(target, position, velocity, LOOP_PERIOD_SECONDS);
+    double volts =
+        gains == null
+            ? 0
+            : gains.feedforward(axis, next.position, next.velocity, reference.acceleration());
     return ok(
         axis.bounded()
             ? controller.setSetpoint(
@@ -309,7 +283,7 @@ public final class MechanismIOSpark implements BenchIO {
 
   @Override
   public void neutral() {
-    tracking = false;
+    reference.reset();
     // The follower mirrors the leader, so stopping the leader stops both.
     leader.stopMotor();
   }

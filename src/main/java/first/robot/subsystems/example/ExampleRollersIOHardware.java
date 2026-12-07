@@ -1,17 +1,20 @@
 package first.robot.subsystems.example;
 
+import first.robot.subsystems.mechanism.MechanismIO;
+import first.robot.subsystems.mechanism.MechanismProfile;
+
 /** Adapts the real mechanism IO (Talon FX or SPARK, from the profile) to roller piece detection. */
 public final class ExampleRollersIOHardware implements ExampleRollersIO {
-  private final BenchProfile profile;
-  private final BenchIO io;
-  private final BenchIO.BenchIOInputs motor = new BenchIO.BenchIOInputs();
+  private final MechanismProfile profile;
+  private final MechanismIO io;
+  private final MechanismIO.MechanismIOInputs motor = new MechanismIO.MechanismIOInputs();
   private boolean healthy;
 
-  public ExampleRollersIOHardware(BenchProfile profile) {
-    if (profile.axis() != BenchProfile.Axis.ROLLER)
+  public ExampleRollersIOHardware(MechanismProfile profile) {
+    if (profile.axis() != MechanismProfile.Axis.ROLLER)
       throw new IllegalArgumentException("Expected roller profile");
     this.profile = profile;
-    io = BenchIO.hardware(profile);
+    io = MechanismIO.hardware(profile);
   }
 
   @Override
@@ -37,7 +40,6 @@ public final class ExampleRollersIOHardware implements ExampleRollersIO {
   /** Optional profiled velocity control using reviewed gains in the real profile. */
   @Override
   public void runVelocity(double rotationsPerSecond) {
-    if (!healthy || profile.reviewedGains() == null || !io.setpoint(rotationsPerSecond))
-      io.neutral();
+    if (!healthy || profile.gains() == null || !io.setpoint(rotationsPerSecond)) io.neutral();
   }
 }
