@@ -1,0 +1,3 @@
+interface:
+  display_name: "FRC code review"
+  short_description: "Find robot behavior defects in code and diffs"

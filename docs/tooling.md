@@ -29,7 +29,7 @@ Inspection never fetches, switches, creates, resets, stages, commits, merges, pu
     "robot-tests": {
       "scope": "robot-logic",
       "argv": ["./gradlew", "test", "spotlessCheck"],
-      "windows_argv": ["cmd.exe", "/d", "/c", "gradlew.bat", "test", "spotlessCheck"],
+      "windows_argv": ["cmd.exe", "/d", "/c", ".\\gradlew.bat", "test", "spotlessCheck"],
       "cwd": ".",
       "timeout_seconds": 180
     }
@@ -43,7 +43,55 @@ Checks run sequentially and independently; all selected checks are recorded even
 
 Reports are uniquely written under ignored `.frc/verification/`. They include commands, scopes, exit status/time, configuration hash, and workspace snapshots. A detected source/configuration change during checks marks the result `invalidated` even if processes passed. Ignored/generated files are outside the Git fingerprint. Without Git only configuration changes can be detected; reports state this limitation. A fingerprint does not include environment variables, remote dependency contents, firmware, or physical hardware. Record those separately when they matter.
 
-This toolkit's active check has scope `toolkit`. Passing it does not verify robot code. A zero exit code does not prove tests existed, assertions covered the requested behavior, or hardware worked; agents must inspect the test output and choose relevant checks.
+The template configures `robot-build`. Check the scope in the current checkout. Toolkit unit tests cover the helpers only. A zero exit code does not prove tests existed, assertions covered the requested behavior, or hardware worked; agents must inspect the test output and choose relevant checks.
+
+## Headless scenarios
+
+Run `python tools/frc/frc.py scenario pickup` with the project's JDK available. The helper runs a single Gradle JUnit selection with `--rerun` and records the usual verification report. Scenario names map to class or method selectors under `scenarios` in [the project config](../frc-toolkit.json). The regular `verify` command still uses only the verification checks.
+
+| Scenario | Coverage |
+| --- | --- |
+| `pickup` | Roller spin-up, detection and eject |
+| `pivot` | Motion and readiness for a newly requested goal |
+| `ownership` | Request ownership, transitions and clearing latched outputs |
+| `bench` | Bench controls, guards, characterization and simulated mechanisms |
+| `auto` | Autonomous routes, field symmetry, missing paths and timeouts |
+
+Without Python, use the matching selector directly, for example `.\gradlew.bat test --tests first.robot.subsystems.example.ExampleRollersTest --rerun`. Inspect the reported cases and the latest XML under `build/test-results/test` before another Gradle test run replaces it. These are headless software checks. A successful run establishes only the cases exercised.
+
+## Analyze a run
+
+Use `log <file> --list` first. The examples below use illustrative keys and absolute log seconds. Substitute the actual names and units. Select exact names for these commands. They reject multiple entry lifetimes for a selected name, unsupported or nonfinite samples, interrupted records, and windows over 100,000 selected samples. Narrow the window with `--start` and `--end`. For exploratory work on incomplete data, use the original `log` command.
+
+```text
+python tools/frc/frc.py events match.wpilog --signal /DriverStation/Enabled --signal /RealOutputs/Intake/State
+python tools/frc/frc.py replay match_sim.wpilog --signal Intake/State --signal Intake/HasPiece
+python tools/frc/frc.py cycles match.wpilog --attempt /RealOutputs/Scoring/Requested --success /RealOutputs/Scoring/Confirmed
+python tools/frc/frc.py response step.wpilog --signal /Pivot/PositionRad --start 12 --end 14 --target 1.2 --tolerance 0.03 --dwell 0.1
+```
+
+- **Events** report changes to boolean, string and integer signals. The first observed state establishes a baseline. A known pre-window value allows detection of a change at the window boundary.
+- **Replay** compares scalar `/RealOutputs/` and `/ReplayOutputs/` in the **same** AdvantageKit replay file. [Generate the replay](../README.md#build-simulate-and-replay) separately. Pass the shared suffix. Compare after both writes at each update timestamp, carrying previous values across unchanged frames. A selected start also checks carried state. Numeric tolerance is absolute and defaults to zero. Compare different units separately. Exit 1 reports differences including the earliest mismatch per signal. Distinguish expected timing differences from control decisions. Matching outputs cannot establish how a changed command would affect the hardware.
+- **Cycles** pair a rising boolean attempt with the next rising success. A new attempt supersedes an unfinished one. Unpaired successes and open attempts remain visible. Simultaneous rising markers are ambiguous and rejected. Median and slowest times use completed attempts only. Select a homogeneous operating interval and verify the meaning of the markers before interpreting success.
+- **Response** measures one fixed target from a known step time. The last pre-window value or first measurement establishes direction. Overshoot is in measured units, final error is measurement minus target, and mean absolute error is sample-weighted. Settling time runs from the requested start to the first sample of the final in-band sequence spanning at least the specified dwell in seconds. A null result means insufficient settling evidence. Check for gaps and stale sensors. Sparse observations cannot prove continuous stability or tracking of a changing profile.
+
+## CAN inventory
+
+Use `python tools/frc/frc.py hardware docs/robot/hardware/robot.json` when an inventory exists. Supply one revision's assignments, including followers, using a `can_devices` list. The following is an illustration only.
+
+```json
+{
+  "revision": "example",
+  "can_devices": [
+    {"name": "pivot", "bus": "CAN_S0", "namespace": "rev-spark", "id": 10},
+    {"name": "roller", "bus": "canivore", "namespace": "ctre-talonfx", "id": 10}
+  ]
+}
+```
+
+Use one consistent bus name per physical bus and one namespace per manufacturer and device type sharing an ID space. Use `rev-spark` for both SPARK models. The helper checks unique names, integer IDs against the template defaults (1–62 for `rev-spark`, 0–62 otherwise), and repeated bus/namespace/ID combinations. Exit 1 lists issues. It cannot resolve aliases, discover devices, extract Java settings or confirm that the inventory matches wiring. Compare against the selected profile and code separately. Keep `checkConstantsDeploy` as the local check for the selected Java profile.
+
+Run the helper regression tests with `python -m unittest discover -s tools/frc -v`.
 
 ## Experiments
 

@@ -1,6 +1,6 @@
 ---
 name: frc-performance
-description: "Measure and improve FRC loop timing, CAN traffic, mechanism control, and cycle performance. Use for overruns, slow actions, PID/feedforward tuning, or comparing measured performance across revisions."
+description: "Measure and improve FRC loop timing, CAN traffic, mechanism control, and cycle performance. Use for overruns, slow actions, PID/feedforward tuning, scoring cycle analysis, or comparing measured performance across revisions."
 ---
 
 This skill is maintained by the FRC toolkit in `.agents/skills/frc-performance/` (see `frc-toolkit.lock.json`).

@@ -7,11 +7,13 @@ Users can describe their goal normally. Select and read the matching `.agents/sk
 | --- | --- |
 | Start substantial work, split tasks, coordinate students/branches | `frc-task` |
 | Bring up bench hardware, partial mechanisms, or V1 | `frc-prototype` |
+| Build a production subsystem, implement IO, or promote a prototype into the robot | `frc-subsystem` |
+| Review a subsystem, file, local changes, or PR for defects | `frc-review` |
 | Plan tests or compare prototype experiments | `frc-experiment` |
 | Change hardware, units, interfaces, libraries, or architecture | `frc-change` |
-| Explain failures or inspect logs | `frc-diagnose` |
-| Verify changed behavior and prepare evidence | `frc-verify` |
-| Review/combine branches or prepare an integration handoff | `frc-integrate` |
+| Explain failures, inspect logs, or troubleshoot between matches | `frc-diagnose` |
+| Simulate scenarios, check faults, verify changes and prepare evidence | `frc-verify` |
+| Check cross-branch compatibility, prepare an integration handoff or assess deployment readiness | `frc-integrate` |
 | Develop autonomous routines and recovery | `frc-auto` |
 | Investigate loop timing, control tuning, or cycle performance | `frc-performance` |
 

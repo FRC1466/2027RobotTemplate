@@ -6,6 +6,13 @@
     "provider": "github",
     "repository": null
   },
+  "scenarios": {
+    "pickup": "first.robot.subsystems.example.ExampleRollersTest",
+    "pivot": "first.robot.subsystems.example.ExamplePivotTest",
+    "ownership": "first.robot.subsystems.ChoreographerTest",
+    "bench": "first.robot.bench.MechanismBenchTest",
+    "auto": "first.robot.auto.AutoRoutinesSimTest"
+  },
   "verification": {
     "robot-build": {
       "scope": "robot-build",
@@ -17,7 +24,7 @@
         "cmd.exe",
         "/d",
         "/c",
-        "gradlew.bat",
+        ".\\gradlew.bat",
         "build"
       ],
       "cwd": ".",

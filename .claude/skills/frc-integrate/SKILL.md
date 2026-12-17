@@ -1,6 +1,6 @@
 ---
 name: frc-integrate
-description: "Review and combine FRC student or agent branches, resolve merge conflicts, and prepare integration-ready PR handoffs. Check behavioral compatibility beyond textual conflicts and coordinate dependent work."
+description: "Assess FRC competition and deployment readiness, combine branches, resolve merge conflicts and prepare PR handoffs. Check behavioral compatibility beyond textual conflicts and coordinate dependent work."
 ---
 
 This skill is maintained by the FRC toolkit in `.agents/skills/frc-integrate/` (see `frc-toolkit.lock.json`).

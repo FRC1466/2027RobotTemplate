@@ -1,4 +1,6 @@
-# 1466 subsystem preferences
+# Team 1466 programming standards
+
+Use these defaults together with the [current robot context](context.md). Current code, confirmed hardware and accepted project decisions take priority over historical examples.
 
 ## How to work
 
@@ -34,6 +36,6 @@ Keep the merge handoff lightweight. Confirm the robot project compiles and tell 
 
 ## Autonomous and coordination
 
-BLine is the current candidate for autonomous path following. Use the planner already chosen in the robot repository and confirm its version and compatibility before adopting a new one. Describe an auto in a short plain-text sequence with its start, drive and mechanism actions, completion conditions, and when it stops or reports failure. See [BLine installation and compatibility](https://docs.bline.run/getting-started/installation/).
+This template uses BLine for autonomous path following. Use the planner already chosen in the robot repository and confirm its version and compatibility before adopting a new one. Describe an auto in a short plain-text sequence with its start, drive and mechanism actions, completion conditions, and when it stops or reports failure. See [BLine installation and compatibility](https://docs.bline.run/getting-started/installation/).
 
-The team likes the 2026 `Choreographer` as an example of coordinating several mechanisms. The 2027 choice of coordination and scheduling is open. Use the current architecture if it exists. Otherwise keep mechanism behavior and IO reusable while the team evaluates a coordinator, command composition, or an explicit state machine. Check the actual project dependencies before writing framework-specific code. Whatever the arrangement, identify who owns the mechanism output and what happens when control changes hands, an action is cancelled, or the robot is disabled.
+This template uses `Choreographer` with the Commands v3 scheduler. `RobotContainer` reads and logs inputs before scheduling and enforces output interlocks before subsystems apply outputs. Check the actual project dependencies before writing framework-specific code. Whatever the arrangement, identify who owns the mechanism output and what happens when control changes hands, an action is cancelled, or the robot is disabled.

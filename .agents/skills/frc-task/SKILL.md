@@ -7,7 +7,7 @@ description: "Scope substantial FRC development, split work among students, esta
 
 Users need not request this workflow by name. Infer scope from their request and carry out authorized work after the necessary discovery.
 
-For Team 1466 work, follow the decision and priority guidance in [1466's preferences](../frc-prototype/references/1466-subsystem-preferences.md#how-to-work).
+For Team 1466 work, follow the decision and priority guidance in [1466's preferences](../../../docs/robot/programming-standards.md#how-to-work).
 
 1. Read the applicable instructions, relevant source, `frc-toolkit.json`, and relevant current context under `docs/robot/`. Identify the season, prototype/robot revision, language, installed library versions, and architecture from evidence. Do not import a historical robot's design by default.
 2. Establish checkout, dirty state, branch, and explicit or configured target. When an existing Python 3.10+ interpreter is available, use `tools/frc/frc.py workspace` from the repository root (or an absolute script path with `--root`). Otherwise inspect equivalent read-only Git/file information through available tools. A missing target is unknown, not automatically `main`. Do not run Git mutations merely to inspect the workspace or ask the user to open a terminal/install a runtime.
@@ -18,4 +18,4 @@ For Team 1466 work, follow the decision and priority guidance in [1466's prefere
 
 For a small feature, explain the approach briefly in chat and implement. Create a durable task/design record only when someone else needs it to coordinate or when the decision would otherwise be lost. Avoid a single branch-local task ledger that everyone edits.
 
-Finish with the changed behavior, dependency/interface implications, exact verification, and remaining hardware tests. Use `frc-verify` after code changes and `frc-integrate` when combining or reviewing branches. Preserve human ownership of engineering decisions; an agent's proposal is not a team decision.
+Finish with the changed behavior, dependency/interface implications, exact verification, and remaining hardware tests. Use `frc-subsystem` for production mechanisms, `frc-verify` after code changes, `frc-review` for code review and `frc-integrate` for cross-branch compatibility. Preserve human ownership of engineering decisions; an agent's proposal is not a team decision.

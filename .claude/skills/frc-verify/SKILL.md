@@ -1,6 +1,6 @@
 ---
 name: frc-verify
-description: "Verify FRC behavior changes and prepare evidence for human review. Select meaningful build, logic, simulation, replay, and hardware checks appropriate to prototypes, V1, and integrated robot code."
+description: "Verify FRC behavior, build simulation scenarios, inject faults and prepare review evidence. Select meaningful build, logic, simulation, replay, and hardware checks appropriate to prototypes, V1, and integrated robot code."
 ---
 
 This skill is maintained by the FRC toolkit in `.agents/skills/frc-verify/` (see `frc-toolkit.lock.json`).

@@ -1,6 +1,6 @@
 ---
 name: frc-diagnose
-description: "Investigate FRC failures and unexpected robot behavior using WPILOG logs, code, settings, and hardware revisions. Use for stuck states, missed actions, intermittent faults, and differences between runs."
+description: "Investigate FRC failures and unexpected robot behavior using WPILOG logs, code, settings, and hardware revisions. Use for pit troubleshooting between matches, stuck states, missed actions or differences between runs."
 ---
 
 This skill is maintained by the FRC toolkit in `.agents/skills/frc-diagnose/` (see `frc-toolkit.lock.json`).

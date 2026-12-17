@@ -2,6 +2,8 @@
 
 This is Team 1466's Java 25 TalonFX swerve starter for SystemCore on WPILib 2027.0.0 Alpha 8. `Robot` owns AdvantageKit logging, replay, and the Commands v3 scheduler. Following the team's 2026 structure, `RobotContainer` selects real, sim, or replay IO and wires the subsystems, driver controls, and autonomous routines together. Register each `FullSubsystem` in the container. Its `periodic()` reads and logs inputs before the scheduler. Commands request goals, the Choreographer enforces drive ownership and neutral interlocks, and `periodicAfterScheduler()` applies the final outputs. Vision fuses logged observations after odometry updates. BLine Beta 3 runs autonomous from `first.robot.auto`. Routines are defined in Java (`Autos`, `AutoPaths`), and every path drawn into `deploy/autos/paths` is also listed as "Drawn: name". The starter routines are drive-only. The paths and camera simulator use the 2026 welded practice field. Real drive is disabled and the Luma P1 camera list is empty pending hardware configuration. Game-specific autonomous routines, field selection, and other mechanisms are open.
 
+See [Team 1466 programming standards](programming-standards.md) for mechanism, replay, fault and review conventions.
+
 ## Starting a new robot
 
 1. **Record the new robot's facts.** Put measured or CAD-derived geometry, motor and sensor assignments, gear ratios, limits, and open questions under `docs/robot/hardware/`. Start from the [hardware example](examples/hardware.json). Record the CAD or hardware revision and where each value came from. Keep `ENABLE_REAL_DRIVE` off until the robot's drivetrain configuration is confirmed.

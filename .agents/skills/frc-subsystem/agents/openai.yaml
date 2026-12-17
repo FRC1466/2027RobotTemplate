@@ -1,0 +1,3 @@
+interface:
+  display_name: "FRC production subsystem"
+  short_description: "Build robot mechanisms and promote bench prototypes"

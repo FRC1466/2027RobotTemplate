@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from wpilog import LogError, inspect_log
+import analysis
 
 
 class ToolError(ValueError):
@@ -217,9 +218,22 @@ def validate_check(root, name, value):
     return [item.replace("{python}", sys.executable) for item in argv], cwd, timeout
 
 
-def verify(root, names):
+def verify(root, names, *, scenario=False):
     settings = config(root)
     checks = settings.get("verification", {})
+    if scenario:
+        scenarios = settings.get("scenarios", {})
+        if not isinstance(scenarios, dict) or not scenarios:
+            raise ToolError("No Gradle test scenarios configured")
+        checks = {}
+        for name in names:
+            selector = scenarios.get(name)
+            if not isinstance(selector, str) or not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", selector, re.ASCII):
+                raise ToolError(f"Unknown or invalid scenario {name}. Choices: {', '.join(scenarios)}")
+            args = ["test", "--tests", selector, "--rerun"]
+            checks[name] = {"scope": "scenario " + selector, "timeout_seconds": 300,
+                            "argv": ["./gradlew", *args],
+                            "windows_argv": ["cmd.exe", "/d", "/c", r".\gradlew.bat", *args]}
     if not isinstance(checks, dict) or not checks:
         raise ToolError("No verification checks configured; inspect the project and configure explicit checks")
     chosen = names or list(checks)
@@ -306,6 +320,11 @@ def parser():
     item.add_argument("--other", action="append", required=True)
     item = commands.add_parser("verify", help="Run configured checks and record provenance")
     item.add_argument("--check", action="append", help="Check name, repeatable; defaults to all configured checks")
+    item = commands.add_parser("scenario", help="Run one configured headless Gradle test scenario")
+    item.add_argument("name", help="Scenario key from frc-toolkit.json")
+    item = commands.add_parser("hardware", help="Check a documented CAN device inventory")
+    item.add_argument("profile", type=Path)
+    analysis.add_commands(commands)
     item = commands.add_parser("experiment", help="Create a separate, unexecuted experiment record")
     item.add_argument("slug")
     item.add_argument("--question", required=True)
@@ -341,6 +360,14 @@ def main(argv=None):
             result = overlap(root, args.base, args.other)
         elif args.command == "verify":
             result, passed = verify(root, args.check)
+        elif args.command == "scenario":
+            result, passed = verify(root, [args.name], scenario=True)
+        elif args.command == "hardware":
+            result = analysis.hardware(read_json(root / args.profile))
+            passed = not result["issues"]
+        elif hasattr(args, "analyze"):
+            result = args.analyze(args)
+            passed = result.get("matches", True)
         elif args.command == "experiment":
             result = experiment(root, args.slug, args.question, args.hardware, args.setting, args.artifact, args.operator)
         else:
