@@ -8,17 +8,14 @@ import bline.path.Path;
 import bline.path.Path.PathConstraints;
 import bline.path.Path.TranslationTarget;
 import bline.path.Path.Waypoint;
-import first.robot.generated.TunerConstants;
+import first.robot.SimDrive;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.drive.GyroIOBlank;
-import first.robot.subsystems.drive.ModuleIOSim;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
-import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
@@ -54,13 +51,7 @@ class AutoRoutinesSimTest {
     DriverStationSim.setDsAttached(true);
     DriverStationSim.notifyNewData();
     SimHooks.pauseTiming();
-    drive =
-        new Drive(
-            new GyroIOBlank(),
-            new ModuleIOSim(TunerConstants.FrontLeft),
-            new ModuleIOSim(TunerConstants.FrontRight),
-            new ModuleIOSim(TunerConstants.BackLeft),
-            new ModuleIOSim(TunerConstants.BackRight));
+    drive = SimDrive.get();
     autos = new AutoRoutines(drive);
     autos.updateInputs();
   }
@@ -75,8 +66,7 @@ class AutoRoutinesSimTest {
       Pose2d before = drive.getPose();
       boolean tracking = trackJumps;
       drive.periodic();
-      // Applies the BLine gains. "false" keeps the chooser from starting its own routine.
-      autos.periodic(false);
+      autos.periodic();
       scheduler.run();
       drive.periodicAfterScheduler();
       maxX = Math.max(maxX, drive.getPose().getX());
@@ -102,22 +92,26 @@ class AutoRoutinesSimTest {
     }
   }
 
+  /** Each routine is its own OpMode. Disabling stops it, and enabling again starts it over. */
   @Test
-  void driverStationOpModePicksTheRoutine() {
-    RobotState.observeUserProgramStarting(); // LoggedRobot does this; OpModes read as 0 before it.
-    var options = DriverStationSim.getOpModeOptions();
-    assertEquals(autos.routines().size() + 1, options.length);
-    try {
-      for (var option : options) {
-        DriverStationSim.setOpMode(option.id);
-        DriverStationSim.notifyNewData();
-        assertEquals(option.name, autos.selected().name());
+  void opModeStopsOnDisableAndRestartsOnEnable() {
+    var routine = AutoRoutine.singlePath("Restarted", 5, AutoPaths::drive1Meter);
+    for (int enable = 0; enable < 2; enable++) {
+      var opMode = autos.opMode(routine);
+      opMode.start();
+      for (int loop = 0; loop < 40; loop++) {
+        drive.periodic();
+        autos.periodic();
+        scheduler.run();
+        drive.periodicAfterScheduler();
+        SimHooks.stepTiming(0.02);
       }
-    } finally {
-      DriverStationSim.setOpMode(0);
-      DriverStationSim.notifyNewData();
+      assertEquals("Running", autos.lastStatus());
+      assertTrue(drive.getPose().getX() < 5.95, "moved from its start at x = 6");
+      opMode.end();
+      assertEquals("Interrupted", autos.lastStatus());
+      assertTrue(scheduler.getRunningCommands().isEmpty());
     }
-    assertEquals("Do Nothing", autos.selected().name(), "no selection");
   }
 
   @Test

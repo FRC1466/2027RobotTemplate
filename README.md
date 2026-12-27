@@ -13,11 +13,32 @@ For a new robot or game, start with the [robot kickoff checklist](docs/robot/con
 - To replay a log, set `AKIT_LOG_PATH` to the absolute `.wpilog` or `.wpilogxz` path and run `.\gradlew.bat run` or `./gradlew run`. Leave HAL simulation extensions disabled. AdvantageKit writes the replay outputs, uncompressed for speed, to a sibling `.wpilog` with the `_sim` suffix. Clear the variable to resume ordinary simulation.
 - The AdvantageScope metadata tab shows the packaged build date, Git commit, branch, and working-tree status. Copies outside a Git checkout report Git details as unknown.
 
+## OpModes
+
+Everything the robot does while enabled is an OpMode you pick in the Driver Station. Nothing is chosen in Elastic.
+
+| Driver Station mode | OpMode | Code |
+| --- | --- | --- |
+| Teleop | Teleop | [TeleopOpMode](src/main/java/first/robot/opmode/TeleopOpMode.java) |
+| Autonomous | One per routine, plus one per drawn path | [Autos](src/main/java/first/robot/auto/Autos.java) |
+| Utility | Drive Calibration | [DriveCalibrationOpMode](src/main/java/first/robot/opmode/DriveCalibrationOpMode.java) |
+
+`RobotContainer.addOpModes` lists them. A real robot lists none until `ENABLE_REAL_DRIVE` is on, and bench mode lists only its own Utility OpMode.
+
+Each OpMode is one Commands v3 command that starts on enable and is cancelled on disable. Add teleop buttons inside `TeleopOpMode.command()`:
+
+```java
+drive.setDefaultCommand(controls.driveWithSticks());
+controls.xLockButton().whileTrue(drive.xLock());
+```
+
+Keep bindings inside that command, not in a constructor. Commands v3 keeps an OpMode's bindings until a different OpMode is selected, so constructor bindings would double up after each disable and re-enable. Read new buttons through `DriveControls`, which logs them and ignores a button held while enabling until it is pressed again.
+
 In teleop, gamepad 0 uses the left stick for field-relative translation, right stick X for rotation, the west face button (Xbox X) for X-lock while held, and Back to make the current heading the driver's forward direction. The estimated field pose keeps its AprilTag reference.
 
 ## Swerve characterization
 
-Select Test (Utility) mode on the Driver Station and enable with both bumpers released. Use gamepad 0.
+Select the **Drive Calibration** Utility OpMode on the Driver Station and enable with both bumpers released. Use gamepad 0.
 
 | Hold | Test | Result |
 | --- | --- | --- |
@@ -36,7 +57,7 @@ The robot writes one compressed `.wpilogxz` per boot to `/U/logs` on a **FAT32 U
 
 ## Autonomous with BLine
 
-Pick the routine as the autonomous **OpMode** in the Driver Station (or the simulation GUI) before enabling autonomous. The simulation GUI blocks enabling until one is picked. The selection is logged, and replay matches it by routine name, so a renamed routine won't run when you replay an older log. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). Do Nothing runs if no selection reaches the robot.
+Pick the routine as the autonomous **OpMode** in the Driver Station (or the simulation GUI) before enabling autonomous. The simulation GUI blocks enabling until one is picked. The selection is logged, and replay matches it by routine name, so a renamed routine won't run when you replay an older log. Logs recorded before teleop became an OpMode have no teleop selection to replay. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). With no selection, nothing runs.
 
 Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the selected routine, the running routine, status, segment, elapsed time, and robot state. **Bench** runs bench mode: test picker, live gains and limits, Set reference and Home buttons, and characterization.
 

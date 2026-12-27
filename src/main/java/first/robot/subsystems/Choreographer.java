@@ -214,10 +214,6 @@ public final class Choreographer {
     request.value = request.stopped;
   }
 
-  public boolean canCharacterize() {
-    return state == State.CHARACTERIZATION;
-  }
-
   public void enforceOutputInterlocks() {
     if (state == State.IDLE || state == State.WAITING_FOR_CONTROLLER) {
       drive.neutral();

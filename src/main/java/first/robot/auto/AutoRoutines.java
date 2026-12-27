@@ -7,6 +7,7 @@ import bline.field.FlippingUtil;
 import bline.following.DriveType;
 import bline.path.Path;
 import first.robot.Constants;
+import first.robot.opmode.CommandOpMode;
 import first.robot.subsystems.drive.Drive;
 import first.robot.util.LoggedTunableNumber;
 import java.io.File;
@@ -14,26 +15,23 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.controller.PIDController;
+import org.wpilib.opmode.OpMode;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
 /**
- * Runs the selected autonomous routine. Routines come from two places:
+ * Builds an autonomous OpMode for every routine. Routines come from two places:
  *
  * <ul>
  *   <li>Java routines in {@link Autos#routines()}, built from {@link AutoPaths}.
@@ -41,9 +39,9 @@ import org.wpilib.util.Alert.Level;
  *       "Drawn: name" with no code changes.
  * </ul>
  *
- * <p>Each routine is published as an autonomous OpMode, so it is picked in the Driver Station. The
- * selection is a logged Driver Station input. Replay finds it by name, so renaming a routine makes
- * older logs replay {@link #DO_NOTHING}.
+ * <p>Each routine is its own autonomous OpMode, picked in the Driver Station. The selection is a
+ * logged Driver Station input. Replay finds it by name, so a renamed routine does not run when
+ * replaying older logs.
  */
 public final class AutoRoutines {
   /** Drawn paths have no routine of their own, so they get one whole-auto limit. */
@@ -136,8 +134,6 @@ public final class AutoRoutines {
   private final Drive drive;
   private final AutoFieldOverlay overlay = new AutoFieldOverlay();
   private final File autosDirectory = new File(Filesystem.getDeployDirectory(), "autos");
-  private final Map<Long, AutoRoutine> routinesByOpMode = new HashMap<>();
-  private final Scheduler scheduler = Scheduler.getDefault();
   private final AutoInputsAutoLogged inputs = new AutoInputsAutoLogged();
   // Raising this lowers the fastest speed a path can stop from without overshoot. See AutoPaths.
   private final LoggedTunableNumber translationKp =
@@ -152,8 +148,6 @@ public final class AutoRoutines {
   private final Alert fault = new Alert("AutonomousFault", "Autonomous stopped.", Level.HIGH);
   private final Alert configFault =
       new Alert("AutonomousConfig", "Autonomous paths unavailable.", Level.HIGH);
-  private Command active;
-  private boolean previouslyEnabled;
   private boolean pathFinished;
   private String lastStatus = "Idle";
   private final List<AutoRoutine> routines = new ArrayList<>();
@@ -169,17 +163,13 @@ public final class AutoRoutines {
       configFault.set(true);
     }
 
-    publish(DO_NOTHING, "");
+    routines.add(DO_NOTHING);
     routines.addAll(Autos.routines());
     for (String name : drawnPathNames(autosDirectory)) {
       routines.add(
           new AutoRoutine(
               DRAWN_PREFIX + name, DRAWN_PATH_TIMEOUT_SECONDS, auto -> auto.followDrawn(name)));
     }
-    for (var routine : routines) {
-      publish(routine, routine.name().startsWith(DRAWN_PREFIX) ? "Drawn" : "Java");
-    }
-    RobotState.publishOpModes();
     Autos.registerEvents();
 
     // BLine flips x to fieldSizeX - x. With the origin at the field center that must be -x, so the
@@ -225,64 +215,48 @@ public final class AutoRoutines {
     return inputs.enabled;
   }
 
-  private void publish(AutoRoutine routine, String group) {
-    routinesByOpMode.put(
-        RobotState.addOpMode(RobotMode.AUTONOMOUS, routine.name(), group), routine);
+  /** The Driver Station heading a routine is listed under. */
+  public static String group(AutoRoutine routine) {
+    if (routine == DO_NOTHING) return "";
+    return routine.name().startsWith(DRAWN_PREFIX) ? "Drawn" : "Java";
   }
 
-  AutoRoutine selected() {
-    return routinesByOpMode.getOrDefault(RobotState.getOpModeId(), DO_NOTHING);
+  /** The OpMode that runs one routine. */
+  public OpMode opMode(AutoRoutine routine) {
+    return new CommandOpMode() {
+      @Override
+      protected Command command() {
+        fault.set(false);
+        overlay.clear();
+        Logger.recordOutput("Auto/Selected", routine.name());
+        Logger.recordOutput("Auto/Segment", "");
+        return run(routine);
+      }
+
+      @Override
+      public void end() {
+        super.end();
+        FollowPath.clearPendingEventTriggers();
+        overlay.clear();
+      }
+    };
   }
 
   /** The Driver Station only reports the autonomous selection while it is in autonomous mode. */
   public String selectedName() {
-    return RobotState.isAutonomous()
-        ? selected().name()
-        : "Set Driver Station to autonomous to check";
+    if (!RobotState.isAutonomous()) return "Set Driver Station to autonomous to check";
+    String name = RobotState.getOpMode();
+    return name.isEmpty() ? "None: pick an auto OpMode" : name;
   }
 
-  public void periodic(boolean ownsDrive) {
+  /** Applies the BLine gains. */
+  public void periodic() {
     translationController.setP(Math.max(0, translationKp.get()));
     rotationController.setP(Math.max(0, rotationKp.get()));
     crossTrackController.setP(Math.max(0, crossTrackKp.get()));
     Logger.recordOutput("Auto/Tuning/TranslationKp", translationController.getP());
     Logger.recordOutput("Auto/Tuning/RotationKp", rotationController.getP());
     Logger.recordOutput("Auto/Tuning/CrossTrackKp", crossTrackController.getP());
-
-    if (ownsDrive && !previouslyEnabled) {
-      start();
-    } else if (!ownsDrive && previouslyEnabled) {
-      if (active != null) {
-        if (scheduler.isScheduledOrRunning(active)) {
-          scheduler.cancel(active);
-          status("Interrupted");
-        }
-        FollowPath.clearPendingEventTriggers();
-        active = null;
-      }
-      overlay.clear();
-    }
-    previouslyEnabled = ownsDrive;
-    if (ownsDrive && (active == null || !scheduler.isScheduledOrRunning(active))) {
-      drive.neutral();
-    }
-  }
-
-  private void start() {
-    fault.set(false);
-    overlay.clear();
-    var routine = selected();
-    Logger.recordOutput("Auto/Selected", routine.name());
-    Logger.recordOutput("Auto/Segment", "");
-    if (routine == DO_NOTHING) {
-      status("Idle");
-      return;
-    }
-    active = run(routine);
-    if (!scheduler.schedule(active).successful()) {
-      fail("Could not schedule " + routine.name());
-      active = null;
-    }
   }
 
   Command run(AutoRoutine routine) {
@@ -328,6 +302,7 @@ public final class AutoRoutines {
                 status("Completed");
               }
             })
+        .whenCanceled(() -> status("Interrupted"))
         .whenExited(drive::neutral)
         .named(routine.name());
   }
@@ -341,8 +316,8 @@ public final class AutoRoutines {
     return lastStatus;
   }
 
-  /** Every routine except Do Nothing. */
-  List<AutoRoutine> routines() {
+  /** Every routine in Driver Station order, starting with Do Nothing. */
+  public List<AutoRoutine> routines() {
     return routines;
   }
 

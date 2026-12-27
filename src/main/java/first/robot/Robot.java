@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Properties;
 import org.littletonrobotics.junction.LogFileUtil;
-import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
@@ -23,7 +23,7 @@ import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.power.PowerDistribution;
 import org.wpilib.hardware.power.PowerDistribution.ModuleType;
 
-public class Robot extends LoggedRobot {
+public class Robot extends LoggedOpModeRobot {
   /** Staging folder for Phoenix and REV logs while AdvantageKit copies them into its own log. */
   private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
 
@@ -75,7 +75,8 @@ public class Robot extends LoggedRobot {
       StatusLogger.setLogDirectory(VENDOR_LOG_DIRECTORY);
     }
     diagnostics = new RobotDiagnostics(logFile);
-    robotLoop = bench ? Bench.start() : new RobotContainer();
+    robotLoop = bench ? Bench.start(this) : new RobotContainer(this);
+    publishOpModes();
   }
 
   private static void recordBuildMetadata() {
@@ -92,6 +93,7 @@ public class Robot extends LoggedRobot {
     }
   }
 
+  /** Runs after the selected OpMode, which only schedules and cancels its command. */
   @Override
   public void robotPeriodic() {
     diagnostics.beginLoop();
@@ -102,10 +104,5 @@ public class Robot extends LoggedRobot {
     robotLoop.periodicAfterScheduler();
     diagnostics.recordPhase("Outputs");
     diagnostics.periodic(scheduler);
-  }
-
-  @Override
-  public void teleopPeriodic() {
-    // RobotContainer handles teleop controls in robotPeriodic alongside the shared robot loop.
   }
 }

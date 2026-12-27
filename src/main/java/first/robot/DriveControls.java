@@ -1,25 +1,24 @@
 package first.robot;
 
-import first.robot.subsystems.Choreographer.State;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.drive.DriveCharacterization;
 import first.robot.util.FieldFrame;
+import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Trigger;
 import org.wpilib.driverstation.Gamepad;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.MathUtil;
 
-final class DriveControls {
+/** Logged gamepad inputs and the driver commands built from them. */
+public final class DriveControls {
   private static final double DEADBAND = 0.10;
   private final Drive drive;
-  private final DriveCharacterization characterization;
   private final Gamepad controller = new Gamepad(0);
   private final DriverInputsAutoLogged inputs = new DriverInputsAutoLogged();
-  private boolean xLockReady;
-  private boolean zeroHeadingReady;
   private Rotation2d driverHeadingOffset = FieldFrame.AWAY_FROM_BLUE;
 
   @AutoLog
@@ -36,9 +35,8 @@ final class DriveControls {
     public boolean feedforwardTest;
   }
 
-  DriveControls(Drive drive) {
+  public DriveControls(Drive drive) {
     this.drive = drive;
-    characterization = new DriveCharacterization(drive);
     controller.setLeftXDeadband(0);
     controller.setLeftYDeadband(0);
     controller.setRightXDeadband(0);
@@ -74,7 +72,7 @@ final class DriveControls {
     return inputs.teleopEnabled;
   }
 
-  boolean connected() {
+  public boolean connected() {
     return inputs.connected;
   }
 
@@ -82,41 +80,67 @@ final class DriveControls {
     return inputs.testEnabled;
   }
 
-  void characterize(boolean allowed) {
-    characterization.periodic(allowed, inputs.wheelRadiusTest, inputs.feedforwardTest);
+  public boolean wheelRadiusTest() {
+    return inputs.wheelRadiusTest;
   }
 
-  void periodic(State state) {
-    if (state != State.DRIVER_CONTROL) {
-      xLockReady = false;
-      zeroHeadingReady = false;
-      if (state == State.AUTONOMOUS) {
-        driverHeadingOffset = FieldFrame.AWAY_FROM_BLUE;
-      }
-      return;
-    }
+  public boolean feedforwardTest() {
+    return inputs.feedforwardTest;
+  }
 
-    if (!inputs.zeroHeading) {
-      zeroHeadingReady = true;
-    } else if (zeroHeadingReady) {
-      driverHeadingOffset = drive.getRotation();
-      zeroHeadingReady = false;
-    }
+  /** X-lock button. Create it inside a command so its bindings end with that command. */
+  public Trigger xLockButton() {
+    return freshPress(() -> inputs.xLock);
+  }
 
-    if (!inputs.xLock) {
-      xLockReady = true;
-    } else if (xLockReady) {
-      drive.stopWithX();
-      return;
-    }
+  /** Zero-heading button. Create it inside a command so its bindings end with that command. */
+  public Trigger zeroHeadingButton() {
+    return freshPress(() -> inputs.zeroHeading);
+  }
 
-    var fieldRelative =
-        new ChassisVelocities(
-            shape(inputs.forward) * drive.getMaxLinearSpeedMetersPerSec(),
-            shape(inputs.left) * drive.getMaxLinearSpeedMetersPerSec(),
-            shape(inputs.rotation) * drive.getMaxAngularSpeedRadPerSec());
-    drive.runVelocity(
-        fieldRelative.toRobotRelative(drive.getRotation().minus(driverHeadingOffset)));
+  /**
+   * A button that must be seen released before it counts as pressed. A button held while enabling
+   * or while the controller reconnects does nothing until it is pressed again.
+   */
+  private Trigger freshPress(BooleanSupplier button) {
+    var released = new boolean[1];
+    return new Trigger(
+        () -> {
+          if (!inputs.connected) {
+            released[0] = false;
+          } else if (!button.getAsBoolean()) {
+            released[0] = true;
+          }
+          return released[0] && button.getAsBoolean();
+        });
+  }
+
+  /** Makes the current heading the driver's forward direction. */
+  public Command zeroHeading() {
+    return Command.noRequirements(co -> driverHeadingOffset = drive.getRotation())
+        .named("Zero Driver Heading");
+  }
+
+  /** Makes away from the blue wall the driver's forward direction, as every auto start assumes. */
+  void resetHeading() {
+    driverHeadingOffset = FieldFrame.AWAY_FROM_BLUE;
+  }
+
+  /** Field-relative driving. Lowest priority, so any other drive command interrupts it. */
+  public Command driveWithSticks() {
+    return drive
+        .runRepeatedly(
+            () -> {
+              var fieldRelative =
+                  new ChassisVelocities(
+                      shape(inputs.forward) * drive.getMaxLinearSpeedMetersPerSec(),
+                      shape(inputs.left) * drive.getMaxLinearSpeedMetersPerSec(),
+                      shape(inputs.rotation) * drive.getMaxAngularSpeedRadPerSec());
+              drive.runVelocity(
+                  fieldRelative.toRobotRelative(drive.getRotation().minus(driverHeadingOffset)));
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("Drive With Sticks");
   }
 
   private static double shape(double value) {

@@ -18,6 +18,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Command;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -221,6 +222,11 @@ public class Drive extends FullSubsystem {
     }
     kinematics.resetHeadings(headings);
     stop();
+  }
+
+  /** Holds the X arrangement until interrupted. */
+  public Command xLock() {
+    return runRepeatedly(this::stopWithX).named("X-Lock");
   }
 
   void orientForWheelRadiusTest() {

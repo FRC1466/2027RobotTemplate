@@ -5,6 +5,9 @@ import first.robot.RobotLoop;
 import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import java.util.Locale;
+import org.littletonrobotics.junction.LoggedOpModeRobot;
+import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.opmode.OpMode;
 
 /**
  * Bench mode boots one elevator, pivot or roller and nothing else: no drivetrain, gyro, cameras or
@@ -53,8 +56,12 @@ public final class Bench {
     return axis() != null;
   }
 
-  /** Starts bench mode for the selected axis. */
-  public static RobotLoop start() {
+  /**
+   * Starts bench mode for the selected axis. The Driver Station can only enable a listed OpMode, so
+   * this lists one. {@link MechanismBench} does the work whenever Utility is enabled.
+   */
+  public static RobotLoop start(LoggedOpModeRobot robot) {
+    robot.addOpMode(RobotMode.UTILITY, "Bench " + axis(), () -> new OpMode() {});
     return new BenchRobot(axis(), REAL_PROFILE, Constants.currentMode);
   }
 

@@ -65,12 +65,15 @@ public final class DriveCharacterization {
     this.drive = drive;
   }
 
-  /** Runs after the scheduler, before drivetrain outputs are applied. */
+  /**
+   * Runs one step from the command that owns the drive. Pass {@code allowed} false when the
+   * controller is lost or the command ends.
+   */
   public void periodic(boolean allowed, boolean wheelHeld, boolean feedforwardHeld) {
     if (!allowed) {
       armed = false;
       if (active != null) {
-        end("Stopped: Test mode or controller lost", false);
+        end("Stopped: Utility mode or controller lost", false);
       }
       // The new owner may already have requested drive output this cycle.
       return;

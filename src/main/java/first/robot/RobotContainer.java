@@ -2,9 +2,12 @@ package first.robot;
 
 import first.robot.auto.AutoRoutines;
 import first.robot.generated.TunerConstants;
+import first.robot.opmode.DriveCalibrationOpMode;
+import first.robot.opmode.TeleopOpMode;
 import first.robot.subsystems.Choreographer;
 import first.robot.subsystems.Choreographer.State;
 import first.robot.subsystems.drive.Drive;
+import first.robot.subsystems.drive.DriveCharacterization;
 import first.robot.subsystems.drive.GyroIOBlank;
 import first.robot.subsystems.drive.GyroIOPigeon2;
 import first.robot.subsystems.drive.ModuleIOBlank;
@@ -19,11 +22,13 @@ import first.robot.subsystems.vision.VisionIOPhotonVisionSim;
 import first.robot.util.FullSubsystem;
 import java.util.Arrays;
 import java.util.List;
+import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
-/** Wires up subsystems, their IO, driver controls, and autonomous routines. */
+/** Wires up subsystems, their IO, driver controls, and the OpModes the Driver Station lists. */
 public final class RobotContainer implements RobotLoop {
   private final Drive drive;
   private final RobotReadiness readiness = new RobotReadiness();
@@ -38,7 +43,7 @@ public final class RobotContainer implements RobotLoop {
           "Swerve hardware disabled. Verify the Tuner constants before enabling.",
           Level.HIGH);
 
-  public RobotContainer() {
+  public RobotContainer(LoggedOpModeRobot robot) {
     drive =
         switch (Constants.currentMode) {
           case REAL ->
@@ -72,6 +77,27 @@ public final class RobotContainer implements RobotLoop {
     vision = drive == null ? null : createVision(drive);
     choreographer = drive == null ? null : new Choreographer(drive);
     subsystems = drive == null ? List.of() : List.of(drive);
+    if (drive != null) {
+      addOpModes(robot);
+    }
+  }
+
+  /** Every OpMode in the Driver Station list. An unconfigured drive lists none. */
+  private void addOpModes(LoggedOpModeRobot robot) {
+    robot.addOpMode(
+        RobotMode.TELEOPERATED, TeleopOpMode.NAME, () -> new TeleopOpMode(drive, controls));
+    var characterization = new DriveCharacterization(drive);
+    robot.addOpMode(
+        RobotMode.UTILITY,
+        DriveCalibrationOpMode.NAME,
+        () -> new DriveCalibrationOpMode(drive, controls, characterization));
+    for (var routine : autos.routines()) {
+      robot.addOpMode(
+          RobotMode.AUTONOMOUS,
+          routine.name(),
+          AutoRoutines.group(routine),
+          () -> autos.opMode(routine));
+    }
   }
 
   private static Vision createVision(Drive drive) {
@@ -108,8 +134,10 @@ public final class RobotContainer implements RobotLoop {
               controls.teleopEnabled(),
               controls.testEnabled(),
               controls.connected());
-      autos.periodic(state == State.AUTONOMOUS);
-      controls.periodic(state);
+      autos.periodic();
+      if (state == State.AUTONOMOUS) {
+        controls.resetHeading();
+      }
     }
     readiness.update(drive, controls, vision, autos);
   }
@@ -118,7 +146,6 @@ public final class RobotContainer implements RobotLoop {
   public void periodicAfterScheduler() {
     if (choreographer != null) {
       choreographer.enforceOutputInterlocks();
-      controls.characterize(choreographer.canCharacterize());
     }
     subsystems.forEach(FullSubsystem::periodicAfterScheduler);
   }
