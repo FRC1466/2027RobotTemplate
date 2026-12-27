@@ -3,94 +3,157 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef } fro
 import layout from '../../../src/main/deploy/elastic-layout.json'
 import { BenchSim, DT } from './bench.js'
 import { SCRIPTS } from './scripts.js'
+import Field from './Field.vue'
 import Mechanism from './Mechanism.vue'
 
 const props = defineProps({
   script: { type: String, required: true },
 })
 
-const { axis, steps, zeroGains, speed = 1 } = SCRIPTS[props.script]
+const { axis, steps, zeroGains, startAt } = SCRIPTS[props.script]
 const tabs = Object.fromEntries(
   ['Bench', 'Bench Gains'].map((n) => [n, layout.tabs.find((t) => t.name === n).grid_layout.containers]))
 const HISTORY = 6 / DT
 
 let clock = 0
 let acted = false
-const make = () => new BenchSim(axis, { zeroGains })
+let ran = false
+let idle = 0
+const make = () => new BenchSim(axis, { zeroGains, startAt })
 const sim = shallowRef(make())
 const at = ref(0)
-const playing = ref(false)
-const pressed = ref(false)
+const watching = ref(false) // "Show me" is doing the steps
+const flash = ref('')
 const tab = ref('Bench')
 const root = ref(null)
 const screen = ref(null)
 const trace = shallowRef([])
+let bumperHeld = false // on-screen button or keyboard
+let padHeld = false // a real gamepad
 
 const step = computed(() => steps[at.value])
 const topicOf = (w) => w.properties.topic.replace(/^.*\/Bench\//, '')
-const isTile = (w) => {
-  const t = step.value.tile
-  if (!t) return false
-  const topic = topicOf(w)
-  return topic === t || topic === `Buttons/${t}`
-}
+const hintTile = computed(() => step.value?.tile)
+const hintTab = computed(() => Object.keys(tabs).find((n) => tabs[n].some((w) => topicOf(w) === hintTile.value)))
+const hintControl = computed(() => {
+  if (step.value?.kind === 'off') return 'enable'
+  if (step.value?.kind !== 'run') return null
+  return sim.value.enabled ? 'bumper' : 'enable'
+})
 
 function go(i) {
   at.value = i
   clock = 0
   acted = false
-  pressed.value = false
-  if (step.value.tile) {
-    for (const [name, tiles] of Object.entries(tabs)) if (tiles.some(isTile)) tab.value = name
-    follow()
-  }
+  ran = false
+  if (i >= steps.length) { watching.value = false; return }
+  if (watching.value && hintTab.value) tab.value = hintTab.value
+  scrollToHint()
 }
 
-/** On a narrow screen, scroll the dashboard sideways to the tile in use. */
-function follow() {
+/** On a narrow screen, scroll the dashboard sideways to the highlighted tile. */
+function scrollToHint() {
   requestAnimationFrame(() => {
     const el = screen.value
-    const tile = el?.querySelector('.tile.focus')
+    const tile = el?.querySelector('.tile.hint')
     if (!tile || el.scrollWidth <= el.clientWidth) return
     el.scrollTo({ left: tile.offsetLeft - (el.clientWidth - tile.offsetWidth) / 2, behavior: 'smooth' })
   })
 }
 
+function openTab(name) { takeOver(); tab.value = name; scrollToHint() }
+
 function restart() {
+  bumperHeld = false
   sim.value = make()
   trace.value = []
   tab.value = 'Bench'
   go(0)
 }
 
-function tick() {
-  const s = sim.value
+function showMe() {
+  if (watching.value) { takeOver(); return }
+  if (at.value >= steps.length) restart()
+  watching.value = true
+  go(at.value)
+}
+
+// --- What the reader does ---
+function takeOver() {
+  if (!watching.value) return
+  watching.value = false
+  sim.value.bumper = false
+  acted = false
+}
+function edit(topic, value) { takeOver(); sim.value.set(topic, value); refresh() }
+function push(topic) {
+  takeOver()
+  click(topic)
+  if (step.value?.kind === 'press' && step.value.tile === topic) acted = true
+  refresh()
+}
+function click(topic) {
+  sim.value.press(topic.replace('Buttons/', ''))
+  flash.value = topic
+  setTimeout(() => { flash.value = '' }, 250)
+}
+function moveByHand(x) { takeOver(); sim.value.push(x); refresh() }
+function toggleEnable() { takeOver(); sim.value.enabled = !sim.value.enabled; refresh() }
+function hold(on, event) {
+  if (on) { takeOver(); event?.pointerId != null && event.currentTarget.setPointerCapture(event.pointerId) }
+  bumperHeld = on
+  refresh()
+}
+function refresh() { idle = 0; triggerRef(sim) }
+
+/** Has the reader finished the current step? */
+function finished(s) {
+  const { kind, tile, value, done } = step.value
+  if (kind === 'set') return s.field[tile] === value
+  if (kind === 'press') return acted
+  if (kind === 'off') return !s.enabled
+  if (kind === 'drag') return Math.abs(s.x - value) < 0.01
+  if (kind === 'run') {
+    ran ||= s.active || s.refused
+    return ran && !s.active && (done ? !!done(s) : !s.refused)
+  }
+  return false
+}
+
+/** One 20 ms step of "Show me". Returns true when the step is over. */
+function perform(s) {
   const { kind, tile, value, secs } = step.value
   clock += DT
-  let done = false
-  if (kind === 'hold') {
+  if (kind === 'run') {
     s.enabled = true
-    if (clock < 0.7) s.bumper = false
-    else if (!acted) {
-      s.bumper = true
-      const over = clock > 0.8 && !s.active
-      if (over || clock > 0.7 + secs) { acted = true; clock = 0; s.bumper = false }
-    } else if (clock > 1.7) done = true
-    if (acted && clock < 0.02) clock = 0.7
-  } else if (kind === 'off') {
-    s.enabled = false
-    s.bumper = false
-    done = clock > 1.8
-  } else {
-    s.enabled = false
-    if (clock > 1 && !acted && kind !== 'look') {
-      acted = true
-      if (kind === 'set') s.set(tile.replace(/^.*\//, ''), value)
-      else s.press(tile.replace(/^.*\//, ''))
+    if (!acted) {
+      s.bumper = clock > 0.7
+      if ((clock > 0.8 && !s.active) || clock > 0.7 + secs) { acted = true; clock = 0 }
+      return false
     }
-    pressed.value = kind === 'press' && acted && clock < 1.35
-    done = clock > (kind === 'look' ? secs : 2.3)
+    s.bumper = false
+    return clock > 1
   }
+  if (kind === 'off') { s.enabled = false; return clock > 1.5 }
+  if (kind === 'look') return clock > 3.5
+  if (kind === 'drag') {
+    s.enabled = false
+    if (clock > 1) s.push(s.x + Math.sign(value - s.x) * Math.min(Math.abs(value - s.x), 0.02))
+    return clock > 1.5 && s.x === value
+  }
+  if (clock > 1 && !acted) {
+    acted = true
+    if (kind === 'set') s.set(tile, value)
+    else click(tile)
+  }
+  return clock > 2.2
+}
+
+function tick() {
+  const s = sim.value
+  let over = false
+  if (watching.value) over = perform(s)
+  else s.bumper = bumperHeld || padHeld
   s.tick()
   const p = s.profile
   trace.value.push({
@@ -99,7 +162,8 @@ function tick() {
     u: s.volts,
   })
   if (trace.value.length > HISTORY) trace.value.shift()
-  if (done) at.value + 1 < steps.length ? go(at.value + 1) : restart()
+  if (!watching.value && step.value) over = finished(s)
+  if (over) go(at.value + 1)
 }
 
 let frame = 0
@@ -109,17 +173,24 @@ let visible = false
 let watcher
 function loop(now) {
   frame = requestAnimationFrame(loop)
-  bank = Math.min(bank + ((now - last) / 1000) * speed, 0.2)
+  bank = Math.min(bank + (now - last) / 1000, 0.2)
   last = now
-  if (!playing.value || !visible) { bank = 0; return }
+  const pad = [...(navigator.getGamepads?.() ?? [])].some((g) => g?.buttons[4]?.pressed)
+  if (pad && !padHeld && visible) { takeOver(); idle = 0 }
+  padHeld = pad
+  // Nothing moves while disabled, so stop drawing after a moment.
+  if (sim.value.enabled || watching.value) idle = 0
+  if (!visible || idle > 0.5) { bank = 0; return }
   if (bank < DT) return
-  while (bank >= DT) { tick(); bank -= DT }
+  while (bank >= DT) { tick(); bank -= DT; idle += DT }
   triggerRef(sim)
   triggerRef(trace)
 }
 onMounted(() => {
-  playing.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  watcher = new IntersectionObserver(([e]) => { visible = e.isIntersecting }, { threshold: 0.1 })
+  watcher = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting
+    if (!visible) bumperHeld = false
+  }, { threshold: 0.1 })
   watcher.observe(root.value)
   frame = requestAnimationFrame((t) => { last = t; loop(t) })
 })
@@ -150,20 +221,27 @@ const place = (w) => ({
 })
 const show = (w) => {
   const v = sim.value.read(w.properties.topic)
-  if (typeof v !== 'number') return v
-  const digits = w.properties.show_submit_button || topicOf(w).includes('/') ? 4 : 3
-  return Number.isInteger(v) ? v.toFixed(1) : w.properties.show_submit_button ? String(+v.toFixed(digits)) : v.toFixed(digits)
+  return typeof v === 'number' ? v.toFixed(3) : v
 }
+const editable = (w) => w.properties.topic.startsWith('/Tunables/')
+const TESTS = ['Jog', 'Step', 'Ramp', 'Setpoint']
 </script>
 
 <template>
-  <figure ref="root" class="demo" :aria-label="`Animated example: ${axis.toLowerCase()} in bench mode`">
+  <figure ref="root" class="demo" :aria-label="`Interactive simulator: ${axis.toLowerCase()} in bench mode`">
     <div class="stage">
-      <Mechanism :axis="axis" :limits="sim.profile.limits" :x="sim.x" :goal="goal" />
+      <Mechanism :axis="axis" :limits="sim.profile.limits" :x="sim.x" :goal="goal"
+        :movable="!sim.enabled && sim.profile.bounded" :hint="step?.kind === 'drag'" @move="moveByHand" />
       <div class="plot">
-        <div class="state">
-          <span>Robot: <b>{{ sim.enabled ? 'enabled' : 'disabled' }}</b></span>
-          <span>Left bumper: <b>{{ sim.bumper ? 'held' : 'released' }}</b></span>
+        <div class="controls">
+          <button type="button" :class="{ hint: hintControl === 'enable', on: sim.enabled }" :aria-pressed="sim.enabled" @click="toggleEnable">
+            {{ sim.enabled ? 'Disable' : 'Enable' }}
+          </button>
+          <button type="button" class="bumper" :class="{ hint: hintControl === 'bumper', on: sim.bumper }" :aria-pressed="sim.bumper"
+            @pointerdown="hold(true, $event)" @pointerup="hold(false)" @pointercancel="hold(false)" @blur="hold(false)" @contextmenu.prevent
+            @keydown.space.prevent="!$event.repeat && hold(true)" @keyup.space.prevent="hold(false)">
+            Hold left bumper
+          </button>
         </div>
         <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true">
           <polyline :points="volts" class="u" /><polyline :points="wanted" class="r" /><polyline :points="actual" class="y" />
@@ -177,16 +255,19 @@ const show = (w) => {
     </div>
 
     <div class="elastic">
-      <div class="tabs" aria-hidden="true">
-        <span v-for="(_, name) in tabs" :key="name" :class="{ open: name === tab }">{{ name }}</span>
+      <div class="tabs">
+        <button v-for="(_, name) in tabs" :key="name" type="button" :aria-pressed="name === tab"
+          :class="{ open: name === tab, hint: name !== tab && name === hintTab }" @click="openTab(name)">{{ name }}</button>
       </div>
-      <div ref="screen" class="screen" tabindex="0" role="group" aria-label="Copy of the Elastic bench tabs">
+      <div ref="screen" class="screen" tabindex="0" role="group" aria-label="Elastic bench tabs">
         <div class="grid">
           <div v-for="w in tabs[tab]" :key="w.title" class="tile" :style="place(w)"
-            :class="{ focus: isTile(w), big: w.type === 'Large Text Display' }">
+            :class="{ hint: topicOf(w) === hintTile, big: w.type === 'Large Text Display' }">
             <div class="title">{{ w.title }}</div>
-            <div v-if="w.type === 'Boolean Box'" class="box" :class="{ yes: show(w) }" />
-            <div v-else-if="w.type === 'Toggle Button'" class="button" :class="{ down: isTile(w) && pressed }">{{ w.title }}</div>
+            <div v-if="w.type === 'Boolean Box'" class="box" :class="{ yes: show(w) }" role="img" :aria-label="show(w) ? 'Yes' : 'No'" />
+            <button v-else-if="w.type === 'Toggle Button'" type="button" class="button" :class="{ down: flash === topicOf(w) }" @click="push(topicOf(w))">{{ w.title }}</button>
+            <Field v-else-if="editable(w)" :label="w.title" :value="sim.field[topicOf(w)]"
+              :options="w.type === 'ComboBox Chooser' ? TESTS : undefined" @commit="edit(topicOf(w), $event)" />
             <div v-else class="value"><span>{{ show(w) }}</span></div>
           </div>
         </div>
@@ -194,9 +275,10 @@ const show = (w) => {
     </div>
 
     <figcaption>
-      <p class="say">{{ step.say }}</p>
-      <span class="count">{{ at + 1 }} / {{ steps.length }}</span>
-      <button type="button" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</button>
+      <p class="say">{{ step ? step.say : 'That is all the steps. Keep trying things, or restart.' }}</p>
+      <span v-if="step" class="count">{{ at + 1 }} / {{ steps.length }}</span>
+      <button v-if="step?.kind === 'look' && !watching" type="button" @click="go(at + 1)">Next</button>
+      <button type="button" @click="showMe">{{ watching ? 'Stop' : 'Show me' }}</button>
       <button type="button" @click="restart">Restart</button>
     </figcaption>
   </figure>

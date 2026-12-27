@@ -1,4 +1,4 @@
-/* Only the animated examples. Everything else is the stock VitePress theme. */
+/* Only the interactive simulators. Everything else is the stock VitePress theme. */
 .demo { margin: 16px 0; border: 1px solid var(--vp-c-divider); border-radius: 8px; overflow: hidden; container-type: inline-size; }
 .demo .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; align-items: center; }
 @container (max-width: 520px) { .demo .stage { grid-template-columns: 1fr; } }
@@ -16,9 +16,18 @@
 .mech .goal { stroke: var(--vp-c-text-1); stroke-width: 2; stroke-dasharray: 6 5; }
 .mech .travel, .mech .scaleline, .mech .scale path { stroke: var(--vp-c-text-3); }
 .mech .scaleline { stroke-dasharray: 3 5; }
+.mech .movable { cursor: grab; touch-action: none; }
+.mech .movable:active { cursor: grabbing; }
+.mech .grip { outline: none; }
+.mech .grip.hint .part, .mech .grip:focus-visible .part { stroke: var(--vp-c-text-1); stroke-width: 3; }
 .mech text { fill: var(--vp-c-text-2); font-size: 13px; }
 
-.demo .state, .demo .key { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; line-height: 22px; color: var(--vp-c-text-2); }
+.demo .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo .controls button { padding: 6px 14px; font-size: 14px; }
+.demo .controls .on { background: var(--vp-c-brand-3); border-color: var(--vp-c-brand-3); color: #fff; }
+.demo .bumper { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.demo .hint { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; }
+.demo .key { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; line-height: 22px; color: var(--vp-c-text-2); }
 .demo b { color: var(--vp-c-text-1); font-weight: 600; font-variant-numeric: tabular-nums; }
 .demo .plot svg { display: block; width: 100%; height: 96px; margin: 8px 0; border: 1px solid var(--vp-c-divider); }
 .demo polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -30,8 +39,9 @@
 .demo .key .u::before { border-top-color: var(--vp-c-text-3); }
 
 .elastic { background: var(--vp-c-bg-alt); border-top: 1px solid var(--vp-c-divider); }
-.elastic .tabs { display: flex; gap: 16px; padding: 8px 12px 0; font-size: 13px; color: var(--vp-c-text-2); }
-.elastic .tabs .open { color: var(--vp-c-text-1); font-weight: 600; }
+.elastic .tabs { display: flex; gap: 4px; padding: 8px 8px 2px; }
+.elastic .tabs button { border-color: transparent; color: var(--vp-c-text-2); }
+.elastic .tabs .open { background: var(--vp-c-default-soft); color: var(--vp-c-text-1); font-weight: 600; }
 .elastic .screen { overflow-x: auto; }
 .elastic .grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(5, 56px); gap: 5px; min-width: 670px; padding: 8px; }
 .elastic .tile { min-width: 0; display: flex; flex-direction: column; background: var(--vp-c-bg); border: 1px solid var(--vp-c-divider); border-radius: 4px; overflow: hidden; }
@@ -41,9 +51,11 @@
 .elastic .big .value { font-size: 15px; line-height: 1.2; }
 .elastic .box { flex: 1; margin: 5px; border-radius: 3px; background: #c0392b; }
 .elastic .box.yes { background: #2e9e57; }
-.elastic .button { flex: 1; margin: 5px; border-radius: 3px; background: var(--vp-c-default-soft); display: grid; place-items: center; font-size: 12px; }
+.elastic .button { flex: 1; margin: 5px; padding: 0; background: var(--vp-c-default-soft); font-size: 12px; line-height: 1.2; }
+.elastic input, .elastic select { flex: 1; min-width: 0; min-height: 0; width: calc(100% - 10px); margin: 5px; padding: 0 4px; border: 1px solid var(--vp-c-divider); border-radius: 3px; background: var(--vp-c-bg); color: var(--vp-c-text-1); font-size: 13px; text-align: center; }
+.elastic select { appearance: auto; }
+@media (pointer: coarse) { .elastic input, .elastic select { font-size: 16px; } } /* stops iOS zooming in */
 .elastic .button.down { background: var(--vp-c-brand-3); color: #fff; }
-.elastic .tile.focus { outline: 2px solid var(--vp-c-brand-1); }
 
 .demo figcaption { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--vp-c-divider); }
 .demo .say { flex: 1; margin: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; line-height: 22px; }

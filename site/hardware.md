@@ -61,15 +61,9 @@ Use **WPILib: Deploy Robot Code** in VS Code. It checks the profile first and st
 
 1. Stay disabled. Move the mechanism by hand if that's safe, and check that **Position** changes in the right direction.
 2. Pick **Utility** and the **Bench** OpMode in the Driver Station.
-3. For an elevator or pivot, set the position:
-   - **Home** drives it into the hard stop for you, or
-   - hold it at the reference yourself and press **Set reference here** while disabled.
+3. For an elevator or pivot, set the position with [Home or Set reference here](./position).
 4. Jog at a low voltage for a moment. Be ready to let go of the bumper.
 5. Compare **Position** with a tape measure or angle gauge.
-
-::: warning Homing can be fooled
-The robot decides it has reached the stop when the mechanism stays still for a quarter of a second. If friction holds it still, that looks the same. Use enough voltage that it clearly moves, and check that it really reached the stop.
-:::
 
 ## What stops a run
 

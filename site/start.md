@@ -24,12 +24,10 @@ In the simulator window:
 
 ## 4. Make it move
 
+Follow the steps for your mechanism: [elevator](./elevator), [pivot](./pivot), or [roller](./roller). You can practice them on those pages before you do them here.
+
 The **left bumper** is the only control on the gamepad. Hold it to run, let go to stop. Every run needs a fresh press.
 
 ::: tip Going back to the full robot
 Close the simulator and start it with one of the other **Sim:** tasks. The bench choice only lasts for that run.
 :::
-
-## Next
-
-Go through the steps for your mechanism: [elevator](./elevator), [pivot](./pivot), or [roller](./roller).

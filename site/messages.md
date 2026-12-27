@@ -6,7 +6,7 @@ Find the message from **Next run**, **Run status**, or **Settings status**.
 
 | Message | Do this |
 | --- | --- |
-| Set the position reference or press Home first | Press **Home**, or hold it at the reference and press **Set reference here** while disabled. |
+| Set the position reference or press Home first | [Home it or set the reference](./position). |
 | Use Utility mode | Pick **Utility** and the **Bench** OpMode, then enable. |
 | Gamepad disconnected | Plug it in and put it in slot 0. |
 | Device fault or stale feedback | Check power and CAN wiring. Then check the CAN IDs and bus name in the profile. |

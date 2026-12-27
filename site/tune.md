@@ -1,12 +1,12 @@
 # Characterize and tune
 
-Do four runs and the robot works out the gains for you. This is a pivot, but an elevator or roller works the same way.
+Do four runs and the robot works out the gains for you. Try it on this simulated pivot. An elevator or roller works the same way.
 
 <BenchDemo script="tune" />
 
 ## 1. Collect four runs
 
-[Home](./hardware#_4-first-power-on) an elevator or pivot first, and set your limits before you start, because changing a limit erases the runs.
+[Set the position](./position) first on an elevator or pivot, and set your limits before you start, because changing a limit erases the runs.
 
 | Run | Test | Volts |
 | --- | --- | --- |

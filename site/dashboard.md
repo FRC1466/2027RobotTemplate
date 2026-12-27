@@ -1,6 +1,6 @@
 # The Elastic dashboard
 
-You set everything up in Elastic and use the gamepad only to run it. This walkthrough shows a run being refused, fixed, and then working.
+You set everything up in Elastic and use the gamepad only to run it. Follow the steps below to see a run refused, then fix it. Every tile and both tabs work.
 
 <BenchDemo script="dashboard" />
 
@@ -20,8 +20,8 @@ You set everything up in Elastic and use the gamepad only to run it. This walkth
 | **Test volts** | Voltage for Jog, Step, and Ramp. Negative goes the other way. |
 | **Ramp rate** | How fast a Ramp climbs, in volts per second. |
 | **Setpoint** | Where to go: meters, radians, or rotations per second for a roller. |
-| **Set reference here** | Tells the robot the mechanism is at its reference position right now. |
-| **Home** | Makes the next bumper hold drive into the hard stop to find the position. Press again to cancel. |
+| **Set reference here** | Tells the robot the mechanism is at its reference position right now. [More](./position) |
+| **Home** | Makes the next bumper hold drive into the hard stop to find the position. Press again to cancel. [More](./position) |
 | **Position reference valid** | Green when the robot knows where the mechanism is. |
 
 ### The four tests

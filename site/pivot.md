@@ -6,7 +6,7 @@ A pivot is an arm, wrist, or anything else that swings between two stops. Angles
 
 ## The order to do it in
 
-1. **Home it.** Press **Home**, then hold the left bumper. It swings into the hard stop and takes its angle from there.
+1. **Tell it where it is.** Press **Home**, then hold the left bumper. It swings into the hard stop and takes its angle from there. You can also move it there by hand and press **Set reference here**. [How both work](./position)
 2. **Jog it up.** Positive volts must make the **Position** number go up. If not, fix the direction in the [profile](./profile#wiring).
 3. **Check horizontal.** Move the arm level. **Position** should read close to 0.
 4. **Tune it** with [four runs](./tune).

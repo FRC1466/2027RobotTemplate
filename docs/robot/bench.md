@@ -2,7 +2,7 @@
 
 Bench mode boots a single elevator, pivot, or roller and nothing else. No drivetrain, gyro, camera, vision, or auto code is constructed. Every test setting, limit, and gain is edited from the **Bench** and **Bench Gains** tabs in Elastic and applies without a redeploy.
 
-Student guide with animated examples: <https://frc1466.github.io/2027RobotTemplate/>. Its source is in [`site`](../../site); run `site/publish.sh` to publish changes. The animations use a JavaScript copy of the bench logic in `site/.vitepress/theme/bench.js`, so update it when bench behavior changes.
+Student guide with interactive simulators: <https://frc1466.github.io/2027RobotTemplate/>. Its source is in [`site`](../../site); run `site/publish.sh` to publish changes. The simulators use a JavaScript copy of the bench logic in `site/.vitepress/theme/bench.js`, so update it when bench behavior changes.
 
 ## Where it lives
 
