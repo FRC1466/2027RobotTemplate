@@ -204,6 +204,11 @@ public final class AutoRoutines {
           }
         });
     overlay.clear();
+    // Give the dashboard something to show before the first auto runs.
+    Logger.recordOutput("Auto/Selected", "None yet");
+    Logger.recordOutput("Auto/Segment", "None yet");
+    Logger.recordOutput("Auto/ElapsedSeconds", 0.0);
+    status("Idle");
   }
 
   public boolean updateInputs() {

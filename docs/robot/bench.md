@@ -1,6 +1,6 @@
 # Bench mode: one mechanism, tuned live
 
-Bench mode boots a single elevator, pivot, or roller and nothing else. No drivetrain, gyro, camera, vision, or auto code is constructed. Every test setting, limit, and gain is edited from the **Bench** tab in Elastic and applies without a redeploy.
+Bench mode boots a single elevator, pivot, or roller and nothing else. No drivetrain, gyro, camera, vision, or auto code is constructed. Every test setting, limit, and gain is edited from the **Bench** and **Bench Gains** tabs in Elastic and applies without a redeploy.
 
 ## Where it lives
 
@@ -10,7 +10,7 @@ Bench mode boots a single elevator, pivot, or roller and nothing else. No drivet
 | Bench logic, dashboard inputs, characterization | [`first.robot.bench`](../../src/main/java/first/robot/bench) |
 | Motor IO shared with robot subsystems | [`first.robot.subsystems.mechanism`](../../src/main/java/first/robot/subsystems/mechanism): `MechanismProfile`, `MechanismIO`, `MechanismIOTalonFX`, `MechanismIOSpark`, `MechanismIOSim` |
 | Hooks into the robot | `Robot.java` (one `Bench` line picks bench or `RobotContainer`) and `Constants.CheckDeploy` (one line) |
-| Dashboard | Bench tab in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Tunables/Bench/` |
+| Dashboard | Bench and Bench Gains tabs in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Tunables/Bench/` |
 | Tests | [`src/test/java/first/robot/bench`](../../src/test/java/first/robot/bench) |
 
 **Remove bench mode:** delete `first.robot.bench` and its tests, the `Bench` lines in `Robot.java` (keep `new RobotContainer()`) and `Constants.CheckDeploy`, and the Bench tab. The `subsystems/mechanism` package stays because the example subsystems use it.

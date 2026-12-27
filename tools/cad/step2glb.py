@@ -1,6 +1,6 @@
 """Mesh STEP exports of one assembly into AdvantageScope GLB models, grouped by how parts move.
 
-Usage: step2glb.py [--axes -Y,X,Z] [--scale 0.001] OUTDIR BASE.step [MOVED.step ...]
+Usage: step2glb.py [--axes=-Y,X,Z] [--scale 0.001] OUTDIR BASE.step [MOVED.step ...]
 
 BASE is the assembly at the pose the models are drawn in, usually stowed. Each MOVED export is the
 same assembly at another mechanism pose. Parts that move rigidly together between BASE and every

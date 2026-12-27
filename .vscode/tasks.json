@@ -7,6 +7,8 @@
       "type": "process",
       "command": "powershell.exe",
       "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/sim/watch.ps1"],
+      "osx": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": [] },
+      "linux": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": [] },
       "isBackground": true,
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "focus": true }
@@ -16,6 +18,8 @@
       "type": "process",
       "command": "powershell.exe",
       "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/sim/watch.ps1", "-Gui"],
+      "osx": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": ["--gui"] },
+      "linux": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": ["--gui"] },
       "isBackground": true,
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "focus": true }
@@ -25,6 +29,8 @@
       "type": "process",
       "command": "powershell.exe",
       "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/sim/watch.ps1", "-Gui", "-Bench", "${input:benchAxis}"],
+      "osx": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": ["--gui", "--bench", "${input:benchAxis}"] },
+      "linux": { "command": "${workspaceFolder}/tools/sim/watch.sh", "args": ["--gui", "--bench", "${input:benchAxis}"] },
       "isBackground": true,
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "focus": true }

@@ -22,6 +22,8 @@ import org.wpilib.command3.Scheduler;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.power.PowerDistribution;
 import org.wpilib.hardware.power.PowerDistribution.ModuleType;
+import org.wpilib.net.WebServer;
+import org.wpilib.system.Filesystem;
 
 public class Robot extends LoggedOpModeRobot {
   /** Staging folder for Phoenix and REV logs while AdvantageKit copies them into its own log. */
@@ -73,6 +75,10 @@ public class Robot extends LoggedOpModeRobot {
       // Both loggers start on their own. Set their folder after Logger.start and before any device.
       SignalLogger.setPath(VENDOR_LOG_DIRECTORY);
       StatusLogger.setLogDirectory(VENDOR_LOG_DIRECTORY);
+    }
+    if (Constants.currentMode != Constants.Mode.REPLAY) {
+      // Serves the deploy folder so Elastic's Download from Robot can find elastic-layout.json.
+      WebServer.start(5800, Filesystem.getDeployDirectory().getPath());
     }
     diagnostics = new RobotDiagnostics(logFile);
     robotLoop = bench ? Bench.start(this) : new RobotContainer(this);

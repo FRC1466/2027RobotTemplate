@@ -10,6 +10,7 @@ For a new robot or game, start with the [robot kickoff checklist](docs/robot/con
 - Use `spotlessApply` to format Java. The build checks formatting and runs `validateAutos`, which uses BLine to validate every Java-defined and drawn path.
 - Run WPILib's **Simulate Robot Code** and select the GUI extension for interactive teleop. Desktop simulation uses Gradle's `run` task, publishes to NetworkTables, and writes compressed `.wpilogxz` files to `logs/`.
 - On Windows, use **Terminal → Run Task → Sim: run and restart on save** for iteration. Pick the GUI variant for simulated Driver Station controls, or run `.\tools\sim\watch.ps1 -Gui`. It rebuilds after saves under `src/main`, `vendordeps`, or `build.gradle` and keeps the previous simulator running if compilation fails. Press `r` to restart or `q` to quit.
+- On macOS or Linux, the same tasks run `./tools/sim/watch.sh` (add `--gui`, `--bench PIVOT`, or `--driver-station`). It needs Java 25 and finds an installed one by itself.
 - To replay a log, set `AKIT_LOG_PATH` to the absolute `.wpilog` or `.wpilogxz` path and run `.\gradlew.bat run` or `./gradlew run`. Leave HAL simulation extensions disabled. AdvantageKit writes the replay outputs, uncompressed for speed, to a sibling `.wpilog` with the `_sim` suffix. Clear the variable to resume ordinary simulation.
 - The AdvantageScope metadata tab shows the packaged build date, Git commit, branch, and working-tree status. Copies outside a Git checkout report Git details as unknown.
 
@@ -59,7 +60,7 @@ The robot writes one compressed `.wpilogxz` per boot to `/U/logs` on a **FAT32 U
 
 Pick the routine as the autonomous **OpMode** in the Driver Station (or the simulation GUI) before enabling autonomous. The simulation GUI blocks enabling until one is picked. The selection is logged, and replay matches it by routine name, so a renamed routine won't run when you replay an older log. Logs recorded before teleop became an OpMode have no teleop selection to replay. The starter uses [BLine 2027 Beta 3](https://docs.bline.run/getting-started/installation/). With no selection, nothing runs.
 
-Open the [starter layout](src/main/deploy/elastic-layout.json) in Elastic. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the selected routine, the running routine, status, segment, elapsed time, and robot state. **Bench** runs bench mode: test picker, live gains and limits, Set reference and Home buttons, and characterization.
+In Elastic, use **Download from Robot** to load the [starter layout](src/main/deploy/elastic-layout.json), which the robot or simulator serves on port 5800, or open the file directly. **Readiness** shows the current profile, hardware connection status, battery voltage, selected auto before enable, active alerts, and the latest ownership transition. **Autonomous** has the selected routine, the running routine, status, segment, elapsed time, and robot state. **Teleoperated** has the live field position, match time, battery, state, and alerts. **Bench** runs bench mode: test picker, live readings, and Set reference and Home buttons. **Bench Gains** has the live gains and limits and the characterization results.
 
 Autos come from two places, and both appear in the same OpMode list:
 
