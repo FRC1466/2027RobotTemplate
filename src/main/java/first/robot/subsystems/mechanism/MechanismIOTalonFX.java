@@ -15,6 +15,7 @@ import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import org.wpilib.hardware.bus.CANPort;
 
 /** Talon FX leader and optional follower for an elevator, pivot, or roller. */
 public final class MechanismIOTalonFX implements MechanismIO {
@@ -37,10 +38,10 @@ public final class MechanismIOTalonFX implements MechanismIO {
     }
   }
 
-  private final MechanismProfile profile;
+  private MechanismProfile profile;
   private final Motor[] motors;
   private final TalonFX leader;
-  private final double unitsPerRotation;
+  private double unitsPerRotation;
   private final StatusSignal<?> position;
   private final StatusSignal<?> velocity;
   private final StatusSignal<Double> closedLoopReference;
@@ -55,10 +56,10 @@ public final class MechanismIOTalonFX implements MechanismIO {
   private MechanismProfile.Limits limits;
 
   public MechanismIOTalonFX(MechanismProfile profile) {
-    profile.validateReal();
+    profile.validate();
     this.profile = profile;
     var wiring = profile.wiring();
-    CANBus bus = new CANBus(wiring.bus());
+    CANBus bus = bus(wiring.bus());
     leader = new TalonFX(wiring.leader(), bus);
     motors =
         wiring.follower() < 0
@@ -74,6 +75,15 @@ public final class MechanismIOTalonFX implements MechanismIO {
             wiring.leader(),
             wiring.followerOpposed() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned);
     configure(profile.limits(), profile.gains());
+  }
+
+  /** A SystemCore port such as {@code CAN_S0}, or the name of a CANivore. */
+  private static CANBus bus(String name) {
+    try {
+      return new CANBus(CANPort.valueOf(name));
+    } catch (IllegalArgumentException notAPort) {
+      return new CANBus(name);
+    }
   }
 
   @Override
@@ -120,6 +130,22 @@ public final class MechanismIOTalonFX implements MechanismIO {
   }
 
   @Override
+  public boolean configure(
+      MechanismProfile profile, MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
+    profile.validate();
+    neutral();
+    referenceValid = false;
+    this.profile = profile;
+    unitsPerRotation = profile.wiring().unitsPerMechanismRotation();
+    return configure(limits, gains);
+  }
+
+  /** True once an elevator or pivot has a measured travel to protect. */
+  private boolean travelLimited() {
+    return profile.axis().bounded() && limits.travelKnown();
+  }
+
+  @Override
   public boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     neutral();
     configured = false;
@@ -140,10 +166,12 @@ public final class MechanismIOTalonFX implements MechanismIO {
     config.Feedback.SensorToMechanismRatio = profile.wiring().motorRotationsPerMechanismRotation();
     config.MotionMagic.MotionMagicCruiseVelocity = limits.profileSpeed() / unitsPerRotation;
     config.MotionMagic.MotionMagicAcceleration = limits.acceleration() / unitsPerRotation;
-    config.SoftwareLimitSwitch.ForwardSoftLimitEnable = profile.axis().bounded();
-    config.SoftwareLimitSwitch.ReverseSoftLimitEnable = profile.axis().bounded();
-    config.SoftwareLimitSwitch.ForwardSoftLimitThreshold = limits.upper() / unitsPerRotation;
-    config.SoftwareLimitSwitch.ReverseSoftLimitThreshold = limits.lower() / unitsPerRotation;
+    config.SoftwareLimitSwitch.ForwardSoftLimitEnable = travelLimited();
+    config.SoftwareLimitSwitch.ReverseSoftLimitEnable = travelLimited();
+    config.SoftwareLimitSwitch.ForwardSoftLimitThreshold =
+        travelLimited() ? limits.upper() / unitsPerRotation : 0;
+    config.SoftwareLimitSwitch.ReverseSoftLimitThreshold =
+        travelLimited() ? limits.lower() / unitsPerRotation : 0;
     writeSlot(config.Slot0, gains);
     configured = leader.getConfigurator().apply(config, 0.1).isOK();
     return configured;
@@ -183,7 +211,7 @@ public final class MechanismIOTalonFX implements MechanismIO {
   }
 
   private boolean canRun() {
-    if (!configured || (profile.axis().bounded() && !referenceValid)) return false;
+    if (!configured || (travelLimited() && !referenceValid)) return false;
     if (motors.length == 2 && !following) {
       following = motors[1].device.setControl(followerControl).isOK();
       return following;

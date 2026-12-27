@@ -54,21 +54,43 @@ public final class MechanismIOSim implements MechanismIO {
   private double position;
   private double velocity;
   private double encoderOffset;
+  private double scale;
   private double request;
   private double integral;
   private boolean active;
   private boolean closedLoop;
 
   public MechanismIOSim(MechanismProfile profile) {
+    this(profile, profile);
+  }
+
+  /**
+   * Simulates {@code profile} while the robot believes {@code assumed}. Bench mode starts without
+   * the gearing, direction or travel, so its encoder and voltage differ from the true mechanism
+   * until {@link #configure(MechanismProfile, MechanismProfile.Limits, MechanismProfile.Gains)}.
+   */
+  public MechanismIOSim(MechanismProfile profile, MechanismProfile assumed) {
     this.profile = profile;
+    scale = scale(assumed);
     plant = Plant.of(profile);
     ampsPerVolt = stallAmps(profile.wiring()) / 12.0;
     reference = new ProfiledReference(profile.axis());
-    limits = profile.limits();
-    gains = profile.gains();
+    limits = assumed.limits();
+    gains = assumed.gains();
     reference.limits(limits);
     position = profile.reference();
-    encoderOffset = profile.axis().bounded() ? position : 0;
+    encoderOffset = profile.axis().bounded() ? position * scale : 0;
+  }
+
+  /** Reported units per true unit; negative when the assumed direction is backward. */
+  private double scale(MechanismProfile assumed) {
+    if (assumed == profile || assumed.wiring() == null || profile.wiring() == null) return 1;
+    return unitsPerTurn(assumed.wiring()) / unitsPerTurn(profile.wiring());
+  }
+
+  private static double unitsPerTurn(MechanismProfile.Wiring wiring) {
+    double units = wiring.unitsPerMechanismRotation() / wiring.motorRotationsPerMechanismRotation();
+    return wiring.clockwisePositive() ? -units : units;
   }
 
   /** Stall current at 12 V for one motor of the profile's type. Kraken X60 when unknown. */
@@ -86,34 +108,38 @@ public final class MechanismIOSim implements MechanismIO {
   }
 
   private double measured() {
-    return position - encoderOffset;
+    return position * scale - encoderOffset;
   }
 
   @Override
   public void updateInputs(MechanismIOInputs inputs) {
     double volts = 0;
+    double measuredVelocity = velocity * scale;
     if (active && closedLoop) {
       var axis = profile.axis();
-      var next = reference.step(request, measured(), velocity, PERIOD);
-      double error = axis.bounded() ? next.position - measured() : next.velocity - velocity;
+      var next = reference.step(request, measured(), measuredVelocity, PERIOD);
+      double error = axis.bounded() ? next.position - measured() : next.velocity - measuredVelocity;
       integral += error * PERIOD;
       volts =
           gains.feedforward(axis, next.position, next.velocity, reference.acceleration())
               + gains.kP() * error
               + gains.kI() * integral
-              + (axis.bounded() ? gains.kD() * (next.velocity - velocity) : 0);
+              + (axis.bounded() ? gains.kD() * (next.velocity - measuredVelocity) : 0);
     } else if (active) {
       volts = request;
     }
     volts = Math.clamp(volts, -limits.volts(), limits.volts());
 
     double amps = 0;
+    double applied = 0;
+    double direction = Math.signum(scale);
     if (active) {
       double maxDrive = limits.amps() / ampsPerVolt;
       for (int i = 0; i < SUBSTEPS; i++) {
         double backEmf = plant.kV() * velocity;
-        double drive = Math.clamp(volts - backEmf, -maxDrive, maxDrive);
+        double drive = Math.clamp(volts * direction - backEmf, -maxDrive, maxDrive);
         amps = Math.min(Math.abs(drive) * ampsPerVolt, limits.amps());
+        applied += (backEmf + drive) * direction / SUBSTEPS;
         step(backEmf + drive, PERIOD / SUBSTEPS);
       }
     } else {
@@ -126,17 +152,18 @@ public final class MechanismIOSim implements MechanismIO {
     inputs.faults = new int[count];
     Arrays.fill(inputs.connected, true);
     inputs.referenceLost = false;
-    inputs.position = profile.axis().bounded() ? measured() : position;
-    inputs.velocity = velocity;
+    inputs.position = measured();
+    inputs.velocity = velocity * scale;
     var state = reference.state();
     inputs.setpoint =
         active && closedLoop
             ? (profile.axis().bounded() ? state.position : state.velocity)
-            : (profile.axis().bounded() ? inputs.position : velocity);
+            : (profile.axis().bounded() ? inputs.position : inputs.velocity);
     inputs.volts = new double[count];
     inputs.currentAmps = new double[count];
     inputs.temperatureCelsius = new double[count];
-    Arrays.fill(inputs.volts, active ? volts : 0);
+    // A motor controller at its current limit lowers the voltage, and reports the lowered value.
+    Arrays.fill(inputs.volts, applied);
     Arrays.fill(inputs.currentAmps, amps);
     Arrays.fill(inputs.temperatureCelsius, 25);
   }
@@ -166,6 +193,13 @@ public final class MechanismIOSim implements MechanismIO {
   }
 
   @Override
+  public boolean configure(
+      MechanismProfile profile, MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
+    scale = scale(profile);
+    return configure(limits, gains);
+  }
+
+  @Override
   public boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     neutral();
     this.limits = limits;
@@ -182,7 +216,7 @@ public final class MechanismIOSim implements MechanismIO {
 
   @Override
   public boolean reference(double position) {
-    encoderOffset = this.position - position;
+    encoderOffset = this.position * scale - position;
     return true;
   }
 

@@ -21,7 +21,7 @@
 
 .PARAMETER Bench
   Boot bench mode for ELEVATOR, PIVOT or ROLLER without editing code (sets FRC_BENCH for the
-  simulator only). Bench.AXIS in code wins when both are set.
+  simulator only). Bench.SETUP in code wins when both are set.
 
 .EXAMPLE
   .\tools\sim\watch.ps1 -Gui

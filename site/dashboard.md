@@ -20,10 +20,11 @@ You set everything up in Elastic and use the gamepad only to run it. Follow the 
 | **Test volts** | Voltage for Jog, Step, and Ramp. Negative goes the other way. |
 | **Ramp rate** | How fast a Ramp climbs, in volts per second. |
 | **Setpoint** | Where to go: meters, radians, or rotations per second for a roller. |
-| **Set reference here** | Tells the robot the mechanism is at its reference position right now. [More](./position) |
-| **Set lower stop**, **Set upper stop** | Tells the robot the mechanism is on that hard stop. Doing both checks the gear ratio. [More](./position) |
-| **Auto home** | Makes the next bumper hold drive into the hard stop to find the position. Press again to cancel. [More](./position) |
+| **Lower stop**, **Upper stop** | Where the hard stops are: meters for an elevator, degrees for a pivot. |
+| **Set lower stop**, **Set upper stop** | Tells the robot the mechanism is on that stop. Doing both measures the gear ratio and direction. [More](./position) |
+| **Auto home** | Makes the next bumper hold drive down into the lower stop to find the position. Press again to cancel. [More](./position) |
 | **Position set** | Green when the robot knows where the mechanism is. |
+| **Setup line** | Your line of code with everything measured so far. [Paste it into the code](./hardware#_4-save-it) to keep it. |
 
 ### The four tests
 
@@ -36,7 +37,15 @@ You set everything up in Elastic and use the gamepad only to run it. Follow the 
 
 ## Bench Gains tab
 
-The top row edits the gains and the second row edits the limits. Below them are the tuning results and your gains as Java code, ready to paste.
+The top row edits the gains and the second row edits the limits. Below them are the tuning results and the Setup line, which includes your gains.
+
+| Mechanism | Position | Speed |
+| --- | --- | --- |
+| Elevator | meters | m/s |
+| Pivot | radians, 0 is level | rad/s |
+| Roller | rotations | rot/s |
+
+Only the two stop positions of a pivot are in degrees.
 
 ## When an edit takes effect
 
@@ -47,8 +56,8 @@ The top row edits the gains and the second row edits the limits. Below them are 
 | The test, volts, or ramp rate | On the next bumper press |
 | The setpoint | On the next press, or live during a Setpoint run |
 
-Limits can only be made tighter than the ones in the code, never looser.
+An elevator or pivot can never be told to go past its stops.
 
 ::: warning Elastic edits are temporary
-A restart puts everything back to what's in the code. [Save your gains](./tune#_4-save-them) before you turn the robot off.
+A restart puts everything back to what's in the code. Paste the **Setup line** into the code before you turn the robot off.
 :::

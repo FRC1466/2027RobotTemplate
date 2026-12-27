@@ -6,7 +6,7 @@ Do four runs and the robot works out the gains for you. Try it on this simulated
 
 ## 1. Collect four runs
 
-[Set the position](./position) first on an elevator or pivot, and set your limits before you start, because changing a limit erases the runs.
+[Set the stops](./position) first on an elevator or pivot, and set your limits before you start, because changing a limit erases the runs.
 
 | Run | Test | Volts |
 | --- | --- | --- |
@@ -50,8 +50,8 @@ Change one thing at a time. In AdvantageScope, plot `Bench/Mechanism/Setpoint` a
 
 ## 4. Save them
 
-1. Copy the text in **Current gains as Java**.
-2. Paste it into your profile where the gains go (`null` in the [examples](./hardware#_2-describe-it)).
+1. Copy the **Setup line**.
+2. Paste it into `Bench.java` after `SETUP =`, and add a `;`.
 3. Deploy.
 
 The simulator uses those gains too, so your simulated mechanism now moves like the real one.

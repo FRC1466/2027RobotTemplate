@@ -45,13 +45,13 @@ public final class MechanismIOSpark implements MechanismIO {
   private static final SparkBase.Faults NO_FAULTS = new SparkBase.Faults(0);
   private static final SparkBase.Warnings NO_WARNINGS = new SparkBase.Warnings(0);
 
-  private final MechanismProfile profile;
+  private MechanismProfile profile;
   private final MechanismProfile.Controller controllerType;
   private final SparkBase leader;
   private final SparkBase[] motors;
   private final RelativeEncoder encoder;
   private final SparkClosedLoopController controller;
-  private final double unitsPerMotorRotation;
+  private double unitsPerMotorRotation;
   private final ProfiledReference reference;
   private boolean configured;
   private boolean referenceValid;
@@ -61,7 +61,7 @@ public final class MechanismIOSpark implements MechanismIO {
   private double velocity;
 
   public MechanismIOSpark(MechanismProfile profile) {
-    profile.validateReal();
+    profile.validate();
     var wiring = profile.wiring();
     if (!wiring.controller().rev())
       throw new IllegalArgumentException("Expected a SPARK MAX or SPARK Flex profile");
@@ -141,6 +141,24 @@ public final class MechanismIOSpark implements MechanismIO {
   }
 
   @Override
+  public boolean configure(
+      MechanismProfile profile, MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
+    profile.validate();
+    neutral();
+    referenceValid = false;
+    this.profile = profile;
+    var wiring = profile.wiring();
+    unitsPerMotorRotation =
+        wiring.unitsPerMechanismRotation() / wiring.motorRotationsPerMechanismRotation();
+    return configure(limits, gains);
+  }
+
+  /** True once an elevator or pivot has a measured travel to protect. */
+  private boolean travelLimited() {
+    return profile.axis().bounded() && limits.travelKnown();
+  }
+
+  @Override
   public boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
     neutral();
     configured = false;
@@ -176,10 +194,10 @@ public final class MechanismIOSpark implements MechanismIO {
     boolean bounded = profile.axis().bounded();
     config
         .softLimit
-        .forwardSoftLimitEnabled(bounded)
-        .reverseSoftLimitEnabled(bounded)
-        .forwardSoftLimit(bounded ? limits.upper() / unitsPerMotorRotation : 0)
-        .reverseSoftLimit(bounded ? limits.lower() / unitsPerMotorRotation : 0);
+        .forwardSoftLimitEnabled(travelLimited())
+        .reverseSoftLimitEnabled(travelLimited())
+        .forwardSoftLimit(travelLimited() ? limits.upper() / unitsPerMotorRotation : 0)
+        .reverseSoftLimit(travelLimited() ? limits.lower() / unitsPerMotorRotation : 0);
     if (gains != null) {
       // Feedforward stays on the robot controller; the SPARK runs feedback only.
       var feedback = sparkGains(gains, unitsPerMotorRotation, bounded);
@@ -240,7 +258,7 @@ public final class MechanismIOSpark implements MechanismIO {
   }
 
   private boolean canRun() {
-    return configured && (!profile.axis().bounded() || referenceValid);
+    return configured && (!travelLimited() || referenceValid);
   }
 
   @Override

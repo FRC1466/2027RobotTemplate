@@ -1,7 +1,6 @@
 package first.robot.bench;
 
 import first.robot.Constants;
-import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.util.Alert;
@@ -18,13 +17,13 @@ public final class BenchRobot {
   private final MechanismBench bench;
   private final String error;
 
-  BenchRobot(Axis axis, MechanismProfile realProfile, Constants.Mode mode) {
-    this.axis = axis;
+  BenchRobot(BenchSetup setup, Constants.Mode mode) {
+    axis = setup.axis();
     MechanismBench created = null;
     String problem = null;
     try {
-      if (mode == Constants.Mode.REAL) Bench.validateReal(axis, realProfile);
-      created = MechanismBench.create(axis, realProfile, mode);
+      setup.validate();
+      created = MechanismBench.create(setup, mode);
     } catch (IllegalArgumentException invalid) {
       problem = invalid.getMessage();
       new Alert("BenchConfig", problem, Level.HIGH).set(true);

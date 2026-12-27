@@ -1,5 +1,7 @@
 package first.robot.subsystems.mechanism;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.Locale;
 import org.wpilib.hardware.bus.CANPort;
 
@@ -137,11 +139,19 @@ public record MechanismProfile(
       return speed * PROFILE_SPEED_FRACTION;
     }
 
+    /** False before bench mode has measured the travel; the ends are then infinite. */
+    public boolean travelKnown() {
+      return Double.isFinite(lower) && Double.isFinite(upper);
+    }
+
     /** True when these limits are usable and stay inside {@code hard}. */
     public boolean within(Limits hard, Axis axis, double margin) {
       return (!axis.bounded()
-              || (Double.isFinite(lower)
-                  && Double.isFinite(upper)
+              || (lower == Double.NEGATIVE_INFINITY
+                  && upper == Double.POSITIVE_INFINITY
+                  && hard.lower == lower
+                  && hard.upper == upper)
+              || (travelKnown()
                   && lower >= hard.lower
                   && upper <= hard.upper
                   && upper - lower > 2 * margin))
@@ -156,9 +166,16 @@ public record MechanismProfile(
       String motion =
           format(
               "speed %s %s/s, accel %s %s/s², %s V, %s A, %s s",
-              speed, axis.units, acceleration, axis.units, volts, amps, seconds);
+              number(speed),
+              axis.units,
+              number(acceleration),
+              axis.units,
+              number(volts),
+              number(amps),
+              number(seconds));
+      if (axis.bounded() && !travelKnown()) return "travel not set, " + motion;
       return axis.bounded()
-          ? format("travel %s to %s %s, %s", lower, upper, axis.units, motion)
+          ? format("travel %s to %s %s, %s", number(lower), number(upper), axis.units, motion)
           : motion;
     }
   }
@@ -236,6 +253,14 @@ public record MechanismProfile(
   }
 
   public void validateReal() {
+    validate();
+    if (axis.bounded() && !limits.travelKnown()) {
+      throw new IllegalArgumentException("Specify the verified mechanism travel");
+    }
+  }
+
+  /** Checks everything except that the travel is known, which bench mode measures. */
+  public void validate() {
     if (wiring == null
         || !wiring.validBus()
         || !wiring.validId(wiring.leader())
@@ -315,6 +340,13 @@ public record MechanismProfile(
 
   private static boolean positiveWithin(double value, double max) {
     return Double.isFinite(value) && value > 0 && value <= max;
+  }
+
+  /** Four significant figures without trailing zeros. */
+  public static String number(double value) {
+    if (!Double.isFinite(value)) return String.valueOf(value);
+    var rounded = new BigDecimal(value).round(new MathContext(4)).stripTrailingZeros();
+    return rounded.signum() == 0 ? "0" : rounded.toPlainString();
   }
 
   public static String format(String format, Object... args) {

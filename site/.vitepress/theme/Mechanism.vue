@@ -67,7 +67,8 @@ const arc = computed(() => {
     <g v-else-if="axis === 'PIVOT'">
       <path class="travel" :d="arc.path" />
       <path class="scaleline" d="M130 112h134" />
-      <text class="label" x="268" y="116">0 rad</text>
+      <text class="label" x="268" y="116">0°</text>
+      <text v-for="a in [arc.lower, arc.upper]" :key="`t${a}`" class="label" :x="a > 0 ? 182 : 132 + 134 * Math.cos(a)" :y="a > 0 ? 18 : 116 - 134 * Math.sin(a)">{{ Math.round(a * 180 / Math.PI) }}°</text>
       <path class="frame" d="M130 112v122" />
       <path class="base" d="M56 236h100" />
       <g v-for="a in [arc.lower, arc.upper]" :key="a" :transform="`rotate(${deg(a)} 130 112)`">

@@ -1,6 +1,6 @@
 # Set up real hardware
 
-In the simulator you can skip this page. On a real robot, bench mode won't deploy until you describe the mechanism in code.
+You need one line of code. You don't need CAD, a gear ratio, or travel limits.
 
 ::: danger Safety first
 - Clamp the mechanism down and support anything that can fall.
@@ -9,72 +9,73 @@ In the simulator you can skip this page. On a real robot, bench mode won't deplo
 - Wear safety glasses and tell people before you enable.
 :::
 
-## 1. Choose the mechanism
+## 1. Write the line
 
-Open `src/main/java/first/robot/bench/Bench.java` and set `AXIS`:
+Open `src/main/java/first/robot/bench/Bench.java` and set `SETUP` to your mechanism, motor, and CAN ID:
 
 ```java
-public static final Axis AXIS = Axis.PIVOT;
+public static final BenchSetup SETUP = pivot(kraken(20));
 ```
 
-## 2. Describe it
+| Mechanism | Motor |
+| --- | --- |
+| `elevator(...)` | `kraken(id)`: Kraken or Falcon |
+| `pivot(...)` | `neo(id)`: NEO or NEO 550 on a SPARK MAX |
+| `roller(...)` | `vortex(id)`: NEO Vortex on a SPARK Flex |
 
-In the same file, set `REAL_PROFILE`. Copy the example closest to yours, then change every number to match your mechanism. [Profile fields](./profile) explains each one.
+That's enough for most mechanisms. Add these to the end only if you need them:
 
-::: code-group
+| Add | When |
+| --- | --- |
+| `.follower(21)` | A second motor that turns the same way as the first |
+| `.followerOpposed(21)` | A second motor that faces the first, so it turns the other way |
+| `.bus("canivore")` | The motor isn't on `CAN_S0`. Use the CANivore's name, or `"CAN_S1"` to `"CAN_S4"`. |
+| `.inverted()` | A roller spins the wrong way. Elevators and pivots work this out themselves. |
+| `.gearRatio(4)` | You want a roller's speed in roller turns instead of motor turns |
 
-```java [Pivot, two Krakens]
-// 60:1 pivot, second motor mounted facing the first, resting on a hard stop at -1.2 rad.
-public static final MechanismProfile REAL_PROFILE =
-    new MechanismProfile(
-        Axis.PIVOT,
-        new MechanismProfile.Wiring(
-            MechanismProfile.Controller.TALON_FX, "canivore", 20, false, 21, true, 60, 2 * Math.PI),
-        new MechanismProfile.Limits(-1.2, 1.4, 3, 6, 6, 40, 6),
-        -1.2, // reference: the hard stop it homes to
-        0.05, // stop this far before each end
-        true, // safe when the motor switches off
-        null, // no gains yet
-        new MechanismProfile.Homing(-1.0));
-```
-
-```java [Roller, one NEO]
-// 3:1 roller on SystemCore port 0.
-public static final MechanismProfile REAL_PROFILE =
-    new MechanismProfile(
-        Axis.ROLLER,
-        new MechanismProfile.Wiring(
-            MechanismProfile.Controller.SPARK_MAX, "CAN_S0", 30, false, -1, false, 3, 1.0),
-        new MechanismProfile.Limits(0, 0, 25, 60, 6, 40, 6),
-        0, 0, true, null);
-```
-
+::: warning Two motors
+If they fight each other, they can overheat or break something. If you aren't sure which follower to use, take one motor off the mechanism and check which way each one spins first.
 :::
 
-Start with a low voltage, speed, and current. You can raise them in code once it behaves.
+## 2. Deploy
 
-## 3. Deploy
+Use **WPILib: Deploy Robot Code** in VS Code.
 
-Use **WPILib: Deploy Robot Code** in VS Code. It checks the profile first and stops with a message if something is missing or impossible.
+## 3. Set the stops
 
-## 4. First power-on
+A roller is ready to run. For an elevator or pivot:
 
-1. Stay disabled. Move the mechanism by hand if that's safe, and check that **Position** changes in the right direction.
-2. Pick **Utility** and the **Bench** OpMode in the Driver Station.
-3. For an elevator or pivot, [set both hard stops](./position#set-the-hard-stops) by hand. This also checks your gear ratio.
-4. Jog at a low voltage for a moment. Be ready to let go of the bumper.
-5. Compare **Position** with a tape measure or angle gauge.
+1. Pick **Utility** and the **Bench** OpMode in the Driver Station.
+2. In Elastic, type where the two stops are. Use a tape measure for an elevator (meters) or a phone level for a pivot (degrees, 0 is level).
+3. [Set both stops](./position). The robot works out the gear ratio, the direction, and how far it can travel.
+4. Compare **Position** with the tape measure or level.
+
+::: danger No travel limits until both stops are set
+Until then only **Jog** works, and nothing stops the mechanism early at the ends. Start at 1 volt, add a little at a time, and be ready to let go.
+:::
+
+## 4. Save it
+
+The **Setup line** tile now shows your line with the measurements added:
+
+```java
+pivot(kraken(20)).travel(-69, 80, 24.83)
+```
+
+Paste it into `Bench.java` after `SETUP =`, and add a `;`. If you skip this, you just set both stops again after the next restart. Gains go in the same line once you [tune](./tune).
 
 ## What stops a run
 
 - You let go of the bumper, disable, or the gamepad disconnects
-- It reaches the travel margin, speed limit, current limit, or time limit
-- A motor disconnects or reports a fault
+- It gets close to a stop, or reaches the speed or time limit
+- The current goes well over its limit, or a motor disconnects or reports a fault
+
+It starts with gentle limits: 4 volts, 40 amps, and 6 seconds. You can change them on the **Bench Gains** tab.
 
 ::: info Not proven on a robot yet
-The SPARK (NEO and Vortex) code has unit tests, but its gain conversion hasn't been checked on a real SPARK. Start with small gains and short moves.
+None of this has run on real motors yet. Start with low volts and short moves. The SPARK (NEO and Vortex) gain conversion has only been checked in unit tests.
 :::
 
 ## Back to the full robot
 
-Set `AXIS` back to `null` and deploy again.
+Set `SETUP` back to `null` and deploy again.

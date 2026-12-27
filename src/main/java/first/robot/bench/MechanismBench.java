@@ -31,15 +31,17 @@ import org.wpilib.util.Alert.Level;
  *   <li>Session limits apply while disabled. A change made while enabled waits until disable.
  *   <li>The test and its numbers are read when the left bumper is pressed. A setpoint target keeps
  *       following edits while the bumper is held.
- *   <li>Set reference (disabled only) declares the mechanism is at the profile reference. Set lower
- *       stop and Set upper stop declare it is at that end of the profile travel; doing both also
- *       checks the gear ratio against the measured travel. Auto home arms hard-stop homing for the
- *       next bumper hold. Use fitted gains copies the characterization result into the gain fields.
+ *   <li>Set lower stop and Set upper stop (disabled only) say the mechanism is at that hard stop.
+ *       Doing both measures the gearing, direction and travel. Until then only Jog works, without
+ *       travel limits, and it ends when the mechanism stops moving. Once measured, one stop is
+ *       enough to set the position after a power cycle.
+ *   <li>Auto home arms a slow move down to the lower stop for the next bumper hold. Use fitted
+ *       gains copies the characterization result into the gain fields.
  * </ul>
  *
  * <p>Motion needs Utility mode, a connected gamepad on port 0, healthy feedback, and a fresh press
- * of the left bumper (the deadman). Releasing it stops. A bounded axis needs a position reference
- * for every test except Auto home.
+ * of the left bumper (the deadman). Releasing it stops. A bounded axis that has been measured needs
+ * its position set for every test except Auto home.
  */
 public final class MechanismBench extends FullSubsystem {
   enum Action {
@@ -50,12 +52,24 @@ public final class MechanismBench extends FullSubsystem {
     HOME
   }
 
-  /** Homing ignores the first moments of motion, then needs this long at near-zero speed. */
-  static final double HOME_SETTLE_SECONDS = 0.2;
+  /** A move into a stop ignores the first moments, then needs this long at near-zero speed. */
+  static final double STALL_SETTLE_SECONDS = 0.2;
 
-  static final double HOME_STALL_SECONDS = 0.25;
+  static final double STALL_SECONDS = 0.25;
 
-  /** Largest stop-to-stop travel error, as a fraction, that still counts as a correct ratio. */
+  /** Fraction of the speed limit that counts as not moving. */
+  private static final double STILL = 0.02;
+
+  /**
+   * The motor controller already holds each motor at the current limit. Measured current this far
+   * above it means the limit is not working.
+   */
+  private static final double OVERCURRENT = 1.5;
+
+  /** Smallest motor movement between the stops that counts as travel. */
+  private static final double MIN_TURNS = 0.05;
+
+  /** Largest stop-to-stop travel error, as a fraction, that still counts as the same travel. */
   static final double TRAVEL_TOLERANCE = 0.02;
 
   record Setup(Action action, double target, double rampRate) {
@@ -88,7 +102,8 @@ public final class MechanismBench extends FullSubsystem {
     public boolean deadman;
   }
 
-  private final MechanismProfile profile;
+  private BenchSetup mechanism;
+  private MechanismProfile profile;
   private final Axis axis;
   private final MechanismIO io;
   private final BenchDashboard dashboard;
@@ -104,6 +119,7 @@ public final class MechanismBench extends FullSubsystem {
   private Gains gains;
   private Gains lastGainRequest;
   private Gains gainsToShow;
+  private Limits limitsToShow;
   private Setup setup;
   private String nextRun = "";
   private String status = "Set up the test while disabled";
@@ -112,8 +128,11 @@ public final class MechanismBench extends FullSubsystem {
   private boolean configurationAttempted;
   private boolean referenced;
 
-  /** The hard stop the position was last set at, or NaN when it was set somewhere else. */
-  private double knownStop = Double.NaN;
+  /** The stop that was set last, or null when the encoder has reset since. */
+  private Boolean lastStopUpper;
+
+  /** Encoder position at that stop, in the units in use now. */
+  private double lastStopPosition;
 
   private boolean homeArmed;
   private boolean armed;
@@ -126,23 +145,16 @@ public final class MechanismBench extends FullSubsystem {
   private MechanismCharacterization.Result result =
       new MechanismCharacterization.Result(null, "0/4 runs collected");
 
-  static MechanismBench create(Axis axis, MechanismProfile realProfile, Constants.Mode mode) {
-    MechanismProfile profile;
-    if (realProfile != null && realProfile.axis() == axis) {
-      profile = realProfile;
-    } else if (mode == Constants.Mode.REAL) {
-      throw new IllegalArgumentException("Set Bench.REAL_PROFILE to the verified " + axis);
-    } else {
-      profile = MechanismProfile.simulation(axis);
-    }
+  static MechanismBench create(BenchSetup setup, Constants.Mode mode) {
+    var profile = setup.profile();
     return new MechanismBench(
-        profile,
+        setup,
         selectIO(
             mode,
-            () -> MechanismIO.hardware(profile),
-            () -> new MechanismIOSim(profile),
+            () -> MechanismIO.bench(profile),
+            () -> new MechanismIOSim(setup.simulated(), profile),
             MechanismIOBlank::new),
-        new BenchDashboard(profile));
+        new BenchDashboard(setup));
   }
 
   static MechanismIO selectIO(
@@ -158,27 +170,19 @@ public final class MechanismBench extends FullSubsystem {
   }
 
   /** {@code dashboard} may be null in tests, which pass dashboard states to {@link #update}. */
-  MechanismBench(MechanismProfile profile, MechanismIO io, BenchDashboard dashboard) {
-    this.profile = profile;
-    this.axis = profile.axis();
+  MechanismBench(BenchSetup setup, MechanismIO io, BenchDashboard dashboard) {
+    mechanism = setup;
+    profile = setup.profile();
+    axis = setup.axis();
     this.io = io;
     this.dashboard = dashboard;
-    var verified = profile.limits();
-    // A roller has no travel; the dashboard reports its travel fields as zero.
-    limits =
-        axis.bounded()
-            ? verified
-            : new Limits(
-                0,
-                0,
-                verified.speed(),
-                verified.acceleration(),
-                verified.volts(),
-                verified.amps(),
-                verified.seconds());
+    limits = setup.startingLimits();
     lastLimitRequest = limits;
-    gains = profile.gains() == null ? Gains.ZERO : profile.gains();
+    gains = setup.gains() == null ? Gains.ZERO : setup.gains();
     lastGainRequest = gains;
+    if (!setup.measured()) {
+      settingsStatus = "Jog to a hard stop, disable, then press the button for that stop";
+    }
   }
 
   @Override
@@ -200,10 +204,8 @@ public final class MechanismBench extends FullSubsystem {
     update(operator, inputs, request, Timer.getTimestamp());
     dashboard.release(request);
     if (gainsToShow != null) dashboard.showGains(gainsToShow);
-    double unitsPerRotation =
-        profile.wiring() == null
-            ? (axis == Axis.PIVOT ? 2 * Math.PI : 1.0)
-            : profile.wiring().unitsPerMechanismRotation();
+    if (limitsToShow != null) dashboard.showLimits(limitsToShow);
+    double unitsPerRotation = profile.wiring().unitsPerMechanismRotation();
     var candidate = result.gains();
     Logger.recordOutput("Bench/Target", axis.name());
     Logger.recordOutput("Bench/Position", inputs.position);
@@ -213,7 +215,8 @@ public final class MechanismBench extends FullSubsystem {
     Logger.recordOutput("Bench/SettingsStatus", settingsStatus);
     Logger.recordOutput("Bench/NextRun", nextRun);
     Logger.recordOutput("Bench/EffectiveLimits", limits.display(axis));
-    Logger.recordOutput("Bench/VerifiedLimits", profile.limits().display(axis));
+    Logger.recordOutput("Bench/Setup", setupLine());
+    Logger.recordOutput("Bench/Measured", mechanism.measured());
     Logger.recordOutput("Bench/Active", active);
     Logger.recordOutput("Bench/Referenced", !axis.bounded() || referenced);
     Logger.recordOutput("Bench/HomeArmed", homeArmed);
@@ -225,9 +228,7 @@ public final class MechanismBench extends FullSubsystem {
     Logger.recordOutput("Bench/CandidatePIDF", candidate == null ? "" : candidate.display());
     Logger.recordOutput("Bench/Gains", gains.display());
     Logger.recordOutput("Bench/GainsJava", gains.java());
-    boolean talon =
-        profile.wiring() == null
-            || profile.wiring().controller() == MechanismProfile.Controller.TALON_FX;
+    boolean talon = profile.wiring().controller() == MechanismProfile.Controller.TALON_FX;
     Logger.recordOutput(
         "Bench/TalonVoltageSlot",
         talon
@@ -243,10 +244,12 @@ public final class MechanismBench extends FullSubsystem {
       double now) {
     requestedVolts = 0;
     gainsToShow = null;
+    limitsToShow = null;
     if (inputs.referenceLost) {
       configured = false;
       configurationAttempted = false;
       referenced = false;
+      lastStopUpper = null;
     }
     boolean healthy = healthy(inputs);
 
@@ -271,24 +274,22 @@ public final class MechanismBench extends FullSubsystem {
       stop("Disabled", false, false);
       if (!configurationAttempted && healthy) {
         configurationAttempted = true;
-        configured = io.configure(limits, gains);
+        configured = io.configure(profile, limits, gains);
         if (!configured) reject("Motor configuration failed; edit a limit to retry");
       }
-      applyLimits(request.limits(), healthy);
-      if (request.setReference()) setReference(profile.reference(), inputs, healthy);
-      if (request.setLowerStop()) setStop(profile.limits().lower(), inputs, healthy);
-      if (request.setUpperStop()) setStop(profile.limits().upper(), inputs, healthy);
+      applyLimits(requestedLimits(request), healthy);
+      if (request.setLowerStop()) setStop(false, request, inputs, healthy);
+      else if (request.setUpperStop()) setStop(true, request, inputs, healthy);
       if (fitPending) {
         result = fit.fit(axis, limits.speed());
         fitPending = false;
       }
       return;
     }
-    if (!request.limits().equals(lastLimitRequest)) {
+    if (!requestedLimits(request).equals(lastLimitRequest)) {
       settingsStatus = "Limit changes apply when disabled";
     }
-    if (request.setReference() || request.setLowerStop() || request.setUpperStop())
-      reject("Disable before setting the reference");
+    if (request.setLowerStop() || request.setUpperStop()) reject("Disable before setting a stop");
 
     if (!operator.utility || !operator.connected || !healthy || !configured) {
       stop(
@@ -334,15 +335,18 @@ public final class MechanismBench extends FullSubsystem {
             ? setup.target() - inputs.position
             : setup.target();
     double margin = profile.stoppingMargin();
+    // Ignore encoder noise: at rest on a stop, a run away from it must be able to start.
+    double velocity = Math.abs(inputs.velocity) <= limits.speed() * STILL ? 0 : inputs.velocity;
     boolean travelStop =
         axis.bounded()
-            && ((Math.max(direction, inputs.velocity) > 0
-                    && inputs.position >= limits.upper() - margin)
-                || (Math.min(direction, inputs.velocity) < 0
+            && ((Math.max(direction, velocity) > 0 && inputs.position >= limits.upper() - margin)
+                || (Math.min(direction, velocity) < 0
                     && inputs.position <= limits.lower() + margin));
     boolean speedStop = Math.abs(inputs.velocity) > limits.speed();
     if (overCurrent(inputs)) {
       stop("Current limit exceeded", false, true);
+    } else if (!mechanism.measured() && stalled(inputs, now)) {
+      stop("Stopped moving. If this is a hard stop, disable and set it", false, false);
     } else if (travelStop || speedStop || elapsed >= limits.seconds()) {
       stop(
           travelStop
@@ -375,7 +379,7 @@ public final class MechanismBench extends FullSubsystem {
   /** Starts a run on a fresh deadman press. Returns false when the run is refused. */
   private boolean begin(
       BenchDashboard.State request, MechanismIO.MechanismIOInputs inputs, double now) {
-    Setup candidate = homeArmed ? homeSetup() : requestedSetup(request);
+    Setup candidate = homeArmed ? homeSetup(request) : requestedSetup(request);
     try {
       validateSetup(candidate);
     } catch (IllegalArgumentException error) {
@@ -385,31 +389,31 @@ public final class MechanismBench extends FullSubsystem {
     if (candidate.action() == Action.HOME) {
       // The position is unknown until the stall. Give the encoder a value on the far side of the
       // travel so the controller's soft limits cannot block the move toward the stop.
-      double span = profile.limits().upper() - profile.limits().lower();
-      double away =
-          candidate.target() < 0
-              ? profile.limits().upper() + span
-              : profile.limits().lower() - span;
+      double away = 2 * mechanism.stop(true) - mechanism.stop(false);
       referenced = false;
       if (!io.reference(away)) {
         stop("Motor rejected the homing start", false, true);
         return false;
       }
-      stallSince = Double.NaN;
+      lastStopUpper = null;
     } else {
-      if (axis.bounded() && !referenced) {
-        stop("Set the position reference or press Auto home first", false, true);
+      if (axis.bounded() && mechanism.measured() && !referenced) {
+        stop("Set one stop, or press Auto home, first", false, true);
         return false;
       }
+      // The margin allows for a stop that gives a little.
+      double margin = profile.stoppingMargin();
       if (axis.bounded()
-          && (inputs.position < limits.lower() || inputs.position > limits.upper())) {
-        stop("Measured position is outside the session bounds", false, true);
+          && (inputs.position < limits.lower() - margin
+              || inputs.position > limits.upper() + margin)) {
+        stop("Position is outside the travel limits", false, true);
         return false;
       }
     }
     setup = candidate;
     start = now;
     active = true;
+    stallSince = Double.NaN;
     samples.clear();
     if (setup.pass() != null) {
       fit.discard(setup.pass());
@@ -435,22 +439,18 @@ public final class MechanismBench extends FullSubsystem {
       stop("Homing timed out before reaching the stop", false, true);
       return;
     }
-    double stallSpeed = Math.max(1e-3, profile.limits().speed() * 0.02);
-    boolean stalled = elapsed >= HOME_SETTLE_SECONDS && Math.abs(inputs.velocity) <= stallSpeed;
-    if (!stalled) {
-      stallSince = Double.NaN;
-    } else if (Double.isNaN(stallSince)) {
-      stallSince = now;
-    }
-    if (stalled && now - stallSince >= HOME_STALL_SECONDS) {
+    if (stalled(inputs, now)) {
       io.neutral();
-      referenced = io.reference(profile.reference());
-      if (referenced) homeArmed = false;
-      rememberStop(profile.reference());
+      referenced = io.reference(mechanism.stop(false));
+      if (referenced) {
+        homeArmed = false;
+        lastStopUpper = false;
+        lastStopPosition = mechanism.stop(false);
+      }
       stop(
           referenced
-              ? "Homed at " + profile.reference() + " " + axis.units
-              : "Reached the stop but the motor rejected the reference",
+              ? "Homed at the lower stop"
+              : "Reached the stop but the motor rejected the position",
           false,
           !referenced);
       return;
@@ -459,8 +459,19 @@ public final class MechanismBench extends FullSubsystem {
     if (!io.voltage(requestedVolts)) stop("Motor rejected command", false, true);
   }
 
-  private Setup homeSetup() {
-    return new Setup(Action.HOME, profile.homing() == null ? 0 : profile.homing().volts(), 0);
+  /** True once the mechanism has stayed still long enough to be against a stop. */
+  private boolean stalled(MechanismIO.MechanismIOInputs inputs, double now) {
+    if (now - start < STALL_SETTLE_SECONDS || Math.abs(inputs.velocity) > limits.speed() * STILL) {
+      stallSince = Double.NaN;
+      return false;
+    }
+    if (Double.isNaN(stallSince)) stallSince = now;
+    return now - stallSince >= STALL_SECONDS;
+  }
+
+  /** Auto home uses the test voltage, always downward. */
+  private static Setup homeSetup(BenchDashboard.State request) {
+    return new Setup(Action.HOME, -Math.abs(request.volts()), 0);
   }
 
   private static Setup requestedSetup(BenchDashboard.State request) {
@@ -472,7 +483,7 @@ public final class MechanismBench extends FullSubsystem {
   }
 
   private String describeNextRun(BenchDashboard.State request) {
-    Setup next = homeArmed ? homeSetup() : requestedSetup(request);
+    Setup next = homeArmed ? homeSetup(request) : requestedSetup(request);
     try {
       validateSetup(next);
       return "Next bumper hold: " + next.describe(axis);
@@ -498,6 +509,20 @@ public final class MechanismBench extends FullSubsystem {
     }
   }
 
+  /** The travel fields mean nothing until the travel is measured. */
+  private Limits requestedLimits(BenchDashboard.State request) {
+    var l = request.limits();
+    if (mechanism.measured()) return l;
+    return new Limits(
+        limits.lower(),
+        limits.upper(),
+        l.speed(),
+        l.acceleration(),
+        l.volts(),
+        l.amps(),
+        l.seconds());
+  }
+
   private void applyLimits(Limits requested, boolean healthy) {
     if (requested.equals(lastLimitRequest)) return;
     if (!healthy) {
@@ -506,7 +531,7 @@ public final class MechanismBench extends FullSubsystem {
     }
     lastLimitRequest = requested;
     if (!requested.within(profile.limits(), axis, profile.stoppingMargin())) {
-      reject("Limits must stay inside the verified profile: " + profile.limits().display(axis));
+      reject("Limits must stay within " + profile.limits().display(axis));
       return;
     }
     configurationAttempted = true;
@@ -522,72 +547,141 @@ public final class MechanismBench extends FullSubsystem {
     settingsStatus = "Limits applied";
   }
 
-  private void setReference(
-      double position, MechanismIO.MechanismIOInputs inputs, boolean healthy) {
-    if (!axis.bounded()) {
-      reject("A roller has no position reference");
-      return;
-    }
-    referenced = canReference(inputs, healthy) && io.reference(position);
-    rememberStop(position);
-    settingsStatus =
-        referenced
-            ? "Reference set: position is now " + position + " " + axis.units
-            : "Reference rejected: the motor must be configured, healthy and still";
-  }
-
   /**
-   * Declares that the mechanism is at one end of the profile travel. When the position was already
-   * set at the other end, the distance measured between them must match the profile first. A
-   * mismatch means every position away from the stop is wrong, so it clears the reference.
+   * Declares that the mechanism is at a hard stop. With both stops, the motor turns between them
+   * and the typed stop positions give the gearing and direction. Once those are known, one stop is
+   * enough to set the position.
    */
-  private void setStop(double stop, MechanismIO.MechanismIOInputs inputs, boolean healthy) {
-    boolean checkTravel = referenced && !Double.isNaN(knownStop) && knownStop != stop;
-    if (!checkTravel || !canReference(inputs, healthy)) {
-      setReference(stop, inputs, healthy);
+  private void setStop(
+      boolean upper,
+      BenchDashboard.State request,
+      MechanismIO.MechanismIOInputs inputs,
+      boolean healthy) {
+    if (!axis.bounded()) {
+      reject("A roller has no hard stops");
       return;
     }
-    double measured = Math.abs(inputs.position - knownStop);
-    double expected = Math.abs(stop - knownStop);
-    double scale = (inputs.position - knownStop) / (stop - knownStop);
-    if (Math.abs(scale) < TRAVEL_TOLERANCE) {
-      reject("Position has not changed since the other stop. Move to this stop first");
+    if (!configured || !healthy || Math.abs(inputs.velocity) > limits.speed() * STILL) {
+      reject("Stop not set: the motor must be connected and still");
       return;
     }
-    String travel =
-        MechanismProfile.format("%.3f of %.3f %s travel", measured, expected, axis.units);
-    if (Math.abs(scale - 1) <= TRAVEL_TOLERANCE) {
-      setReference(stop, inputs, healthy);
-      if (referenced) settingsStatus = "Gear ratio OK: measured " + travel;
+    double turns = mechanism.turns();
+    boolean checked = lastStopUpper != null && lastStopUpper != upper;
+    if (checked) {
+      double moved = (inputs.position - lastStopPosition) / mechanism.unitsPerTurn();
+      if (Math.abs(moved) < Math.max(MIN_TURNS, TRAVEL_TOLERANCE * Math.abs(turns))) {
+        reject("The motor has not turned since the other stop. Move to this stop first");
+        return;
+      }
+      // Positive when the encoder counts up from the lower stop to the upper one.
+      if (!upper) moved = -moved;
+      if (turns < 0) moved = -moved;
+      // Keep the earlier number when it agrees, so runs and gains stay comparable.
+      if (Math.abs(moved - turns) > TRAVEL_TOLERANCE * Math.abs(turns)) turns = moved;
+    }
+    if (turns == 0) {
+      lastStopUpper = upper;
+      lastStopPosition = inputs.position;
+      settingsStatus =
+          upper
+              ? "Upper stop saved. Now jog to the lower stop and set it"
+              : "Lower stop saved. Now jog to the upper stop and set it";
       return;
     }
+    double low = request.lowerStop();
+    double high = request.upperStop();
+    if (!Double.isFinite(low) || !Double.isFinite(high) || high <= low) {
+      reject("Type where both stops are, with the upper one higher, then press this again");
+      return;
+    }
+    if (axis == Axis.PIVOT && high - low > 720) {
+      reject("Stop positions for a pivot are in degrees, no more than 720 apart");
+      return;
+    }
+    var next = mechanism.travel(low, high, turns);
+    boolean changed = !next.equals(mechanism);
+    if (changed && !remeasure(next)) return;
+    referenced = io.reference(mechanism.stop(upper));
+    if (!referenced) {
+      lastStopUpper = null;
+      reject("Motor rejected the position; press this again");
+      return;
+    }
+    lastStopUpper = upper;
+    lastStopPosition = mechanism.stop(upper);
+    settingsStatus =
+        changed
+            ? "Travel measured: " + travelSummary() + ". Copy the Setup line to keep it"
+            : checked
+                ? "Travel matches: " + travelSummary()
+                : "Position set at the " + (upper ? "upper" : "lower") + " stop";
+  }
+
+  /** Switches to newly measured travel, converting the session's speeds and gains to match. */
+  private boolean remeasure(BenchSetup next) {
+    double scale = next.unitsPerTurn() / mechanism.unitsPerTurn();
+    var travel = next.startingLimits();
+    var nextLimits =
+        new Limits(
+            travel.lower(),
+            travel.upper(),
+            BenchSetup.round(limits.speed() * scale),
+            BenchSetup.round(limits.acceleration() * scale),
+            limits.volts(),
+            limits.amps(),
+            limits.seconds());
+    var nextGains =
+        new Gains(
+            BenchSetup.round(gains.kP() / scale),
+            BenchSetup.round(gains.kI() / scale),
+            BenchSetup.round(gains.kD() / scale),
+            gains.kS(),
+            BenchSetup.round(gains.kV() / scale),
+            BenchSetup.round(gains.kA() / scale),
+            gains.kG());
     referenced = false;
-    if (scale < 0) {
-      reject("Wrong direction: position moved away from this stop. Flip clockwisePositive");
-    } else if (profile.wiring() == null) {
-      reject(MechanismProfile.format("Wrong gear ratio: measured %s", travel));
-    } else {
-      double ratio = profile.wiring().motorRotationsPerMechanismRotation();
-      reject(
-          MechanismProfile.format(
-              "Wrong gear ratio: measured %s. Try %.4g instead of %.4g",
-              travel, ratio * scale, ratio));
+    configurationAttempted = true;
+    configured = io.configure(next.profile(), nextLimits, nextGains);
+    if (!configured) {
+      // Fall back to the old setup on the next loop; the encoder reading is no longer trusted.
+      configurationAttempted = false;
+      lastStopUpper = null;
+      reject("Motor rejected the new travel; set both stops again");
+      return false;
     }
+    mechanism = next;
+    profile = next.profile();
+    limits = nextLimits;
+    lastLimitRequest = nextLimits;
+    limitsToShow = nextLimits;
+    gains = nextGains;
+    lastGainRequest = nextGains;
+    gainsToShow = nextGains;
+    clearRuns();
+    return true;
   }
 
-  private boolean canReference(MechanismIO.MechanismIOInputs inputs, boolean healthy) {
-    return configured && healthy && Math.abs(inputs.velocity) <= limits.speed() * 0.02;
+  private String travelSummary() {
+    String turns = MechanismProfile.number(Math.abs(mechanism.turns())) + " motor turns, ";
+    return axis == Axis.PIVOT
+        ? turns
+            + "gear ratio "
+            + MechanismProfile.number(profile.wiring().motorRotationsPerMechanismRotation())
+            + ":1"
+        : turns + MechanismProfile.number(mechanism.unitsPerTurn()) + " m per turn";
   }
 
-  private void rememberStop(double position) {
-    var travel = profile.limits();
-    boolean atStop = position == travel.lower() || position == travel.upper();
-    knownStop = referenced && atStop ? position : Double.NaN;
+  /** The line for Bench.java with everything known now. */
+  String setupLine() {
+    return mechanism.gains(gains).java();
   }
 
   private void toggleHome() {
-    if (!axis.bounded() || profile.homing() == null) {
-      reject("Auto home needs MechanismProfile.Homing in the profile, at the reference hard stop");
+    if (!axis.bounded() || !mechanism.measured()) {
+      reject(
+          axis.bounded()
+              ? "Set both stops once before using Auto home"
+              : "A roller has no stop to home to");
       return;
     }
     homeArmed = !homeArmed;
@@ -598,10 +692,12 @@ public final class MechanismBench extends FullSubsystem {
   }
 
   private void validateSetup(Setup candidate) {
+    if (!mechanism.measured() && candidate.action() != Action.JOG)
+      throw new IllegalArgumentException("Set both stops first. Until then only Jog works");
     switch (candidate.action()) {
       case HOME -> {
         if (candidate.target() == 0)
-          throw new IllegalArgumentException("Profile has no homing voltage");
+          throw new IllegalArgumentException("Set a nonzero test voltage");
         if (Math.abs(candidate.target()) > limits.volts())
           throw new IllegalArgumentException("Homing voltage exceeds the session voltage limit");
       }
@@ -639,7 +735,8 @@ public final class MechanismBench extends FullSubsystem {
   }
 
   private boolean overCurrent(MechanismIO.MechanismIOInputs inputs) {
-    return Arrays.stream(inputs.currentAmps).anyMatch(amps -> Math.abs(amps) > limits.amps());
+    return Arrays.stream(inputs.currentAmps)
+        .anyMatch(amps -> Math.abs(amps) > limits.amps() * OVERCURRENT);
   }
 
   private boolean healthy(MechanismIO.MechanismIOInputs inputs) {
@@ -704,6 +801,19 @@ public final class MechanismBench extends FullSubsystem {
 
   boolean homeArmed() {
     return homeArmed;
+  }
+
+  Limits limits() {
+    return limits;
+  }
+
+  BenchSetup mechanism() {
+    return mechanism;
+  }
+
+  /** Limits the dashboard should show after this loop, or null. */
+  Limits limitsToShow() {
+    return limitsToShow;
   }
 
   Gains gains() {

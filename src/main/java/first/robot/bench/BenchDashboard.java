@@ -1,6 +1,5 @@
 package first.robot.bench;
 
-import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Gains;
 import first.robot.subsystems.mechanism.MechanismProfile.Limits;
 import org.wpilib.tunable.Selectable;
@@ -15,10 +14,12 @@ import org.wpilib.tunable.Tunables;
  * <ul>
  *   <li>{@code Test}: Jog, Step, Ramp or Setpoint.
  *   <li>{@code Volts}, {@code RampVoltsPerSecond}, {@code Setpoint}: test parameters.
- *   <li>{@code Limits/*}: session limits inside the verified profile.
+ *   <li>{@code Stops/Lower}, {@code Stops/Upper}: where the hard stops are, in meters for an
+ *       elevator and degrees above horizontal for a pivot.
+ *   <li>{@code Limits/*}: limits for this session.
  *   <li>{@code Gains/*}: kP, kI, kD, kS, kV, kA, kG in mechanism units.
- *   <li>{@code Buttons/*}: SetReference, SetLowerStop, SetUpperStop, Home, ClearRuns,
- *       UseFittedGains. The robot clears each one after handling it.
+ *   <li>{@code Buttons/*}: SetLowerStop, SetUpperStop, Home, ClearRuns, UseFittedGains. The robot
+ *       clears each one after handling it.
  * </ul>
  */
 final class BenchDashboard {
@@ -30,7 +31,8 @@ final class BenchDashboard {
       double setpoint,
       Limits limits,
       Gains gains,
-      boolean setReference,
+      double lowerStop,
+      double upperStop,
       boolean home,
       boolean clearRuns,
       boolean useFittedGains,
@@ -43,33 +45,33 @@ final class BenchDashboard {
   private final TunableDouble volts = number("Volts", 1.0);
   private final TunableDouble rampRate = number("RampVoltsPerSecond", 1.0);
   private final TunableDouble setpoint;
+  private final TunableDouble lowerStop;
+  private final TunableDouble upperStop;
   private final TunableDouble[] limits;
   private final TunableDouble[] gains;
-  private final TunableBoolean setReference = button("SetReference");
   private final TunableBoolean setLowerStop = button("SetLowerStop");
   private final TunableBoolean setUpperStop = button("SetUpperStop");
   private final TunableBoolean home = button("Home");
   private final TunableBoolean clearRuns = button("ClearRuns");
   private final TunableBoolean useFittedGains = button("UseFittedGains");
 
-  BenchDashboard(MechanismProfile profile) {
-    bounded = profile.axis().bounded();
+  BenchDashboard(BenchSetup setup) {
+    bounded = setup.axis().bounded();
     test.addDefault("Jog", MechanismBench.Action.JOG);
     test.add("Step", MechanismBench.Action.STEP);
     test.add("Ramp", MechanismBench.Action.RAMP);
     test.add("Setpoint", MechanismBench.Action.SETPOINT);
     Tunables.publish(ROOT + "Test", test);
-    setpoint = number("Setpoint", bounded ? profile.reference() : 0);
-    var l = profile.limits();
+    setpoint = number("Setpoint", 0);
+    lowerStop = number("Stops/Lower", setup.lower());
+    upperStop = number("Stops/Upper", setup.upper());
     String[] limitNames = {"Lower", "Upper", "Speed", "Acceleration", "Volts", "Amps", "Seconds"};
-    double[] limitValues = {
-      l.lower(), l.upper(), l.speed(), l.acceleration(), l.volts(), l.amps(), l.seconds()
-    };
+    double[] limitValues = values(setup.startingLimits());
     limits = new TunableDouble[limitNames.length];
     for (int i = 0; i < limits.length; i++) {
       limits[i] = number("Limits/" + limitNames[i], limitValues[i]);
     }
-    var g = profile.gains() == null ? Gains.ZERO : profile.gains();
+    var g = setup.gains() == null ? Gains.ZERO : setup.gains();
     String[] gainNames = {"kP", "kI", "kD", "kS", "kV", "kA", "kG"};
     gains = new TunableDouble[gainNames.length];
     for (int i = 0; i < gains.length; i++) {
@@ -99,7 +101,8 @@ final class BenchDashboard {
             gains[4].get(),
             gains[5].get(),
             gains[6].get()),
-        setReference.get(),
+        lowerStop.get(),
+        upperStop.get(),
         home.get(),
         clearRuns.get(),
         useFittedGains.get(),
@@ -109,7 +112,6 @@ final class BenchDashboard {
 
   /** Clears the buttons that were handled this loop. */
   void release(State state) {
-    if (state.setReference()) setReference.set(false);
     if (state.setLowerStop()) setLowerStop.set(false);
     if (state.setUpperStop()) setUpperStop.set(false);
     if (state.home()) home.set(false);
@@ -121,6 +123,26 @@ final class BenchDashboard {
   void showGains(Gains value) {
     double[] v = values(value);
     for (int i = 0; i < gains.length; i++) gains[i].set(v[i]);
+  }
+
+  /** Writes limits into the editable fields after the travel is measured. */
+  void showLimits(Limits value) {
+    double[] v = values(value);
+    for (int i = 0; i < limits.length; i++) limits[i].set(v[i]);
+  }
+
+  /** The travel fields read zero until the travel is measured. */
+  private static double[] values(Limits l) {
+    boolean known = l.travelKnown();
+    return new double[] {
+      known ? l.lower() : 0,
+      known ? l.upper() : 0,
+      l.speed(),
+      l.acceleration(),
+      l.volts(),
+      l.amps(),
+      l.seconds()
+    };
   }
 
   private static double[] values(Gains g) {

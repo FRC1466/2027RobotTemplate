@@ -1,14 +1,14 @@
 # Pivot
 
-A pivot is an arm, wrist, or anything else that swings between two stops. Angles are in radians and **zero is horizontal**.
+A pivot is an arm, wrist, or anything else that swings between two stops. You type the angles of the stops in degrees. Everything else is in radians. **Zero is level.**
 
 <BenchDemo script="pivot" />
 
 ## The order to do it in
 
-1. **Tell it where it is.** Press **Auto home**, then hold the left bumper. It swings into the hard stop and takes its angle from there. You can also move it there by hand and press **Set lower stop**. [How they work](./position)
-2. **Jog it up.** Positive volts must make the **Position** number go up. If not, fix the direction in the [profile](./profile#wiring).
-3. **Check horizontal.** Move the arm level. **Position** should read close to 0.
+1. **Measure.** Hold a phone level against the arm at each stop. Below level is negative. Type both angles in **Lower stop** and **Upper stop**.
+2. **[Set both stops](./position).** The robot works out the gear ratio and direction.
+3. **Check level.** Jog the arm level. **Position** should read close to 0.
 4. **Tune it** with [four runs](./tune).
 5. **Try setpoints.** Start with small moves.
 
@@ -36,8 +36,8 @@ Support the arm so it can't drop, and stand outside its swing.
 
 | Run | Test volts |
 | --- | --- |
-| Jog up | 1.2 |
+| Jog up | 2 (−2 before both stops are set) |
 | Ramp up, ramp down | 3, then −3 |
 | Step up, step down | 2, then −2 |
 
-The simulated pivot swings from −1.2 to 1.4 rad. A real one will need different numbers, so start lower.
+The simulated pivot swings from −69 to 80 degrees. A real one will need different numbers, so start lower.

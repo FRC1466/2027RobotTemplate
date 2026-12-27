@@ -10,7 +10,7 @@ const props = defineProps({
   script: { type: String, required: true },
 })
 
-const { axis, steps, zeroGains, startAt, realRatio } = SCRIPTS[props.script]
+const { axis, steps, saved, startAt } = SCRIPTS[props.script]
 const tabs = Object.fromEntries(
   ['Bench', 'Bench Gains'].map((n) => [n, layout.tabs.find((t) => t.name === n).grid_layout.containers]))
 const HISTORY = 6 / DT
@@ -19,7 +19,7 @@ let clock = 0
 let acted = false
 let ran = false
 let idle = 0
-const make = () => new BenchSim(axis, { zeroGains, startAt, realRatio })
+const make = () => new BenchSim(axis, { saved, startAt })
 const sim = shallowRef(make())
 const at = ref(0)
 const watching = ref(false) // "Show me" is doing the steps
@@ -155,7 +155,7 @@ function tick() {
   if (watching.value) over = perform(s)
   else s.bumper = bumperHeld || padHeld
   s.tick()
-  const p = s.profile
+  const p = s.truth
   trace.value.push({
     y: p.bounded ? s.position : s.v,
     r: s.closedLoop && s.ref ? (p.bounded ? s.ref.x : s.ref.v) : null,
@@ -200,8 +200,11 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); watcher?.disconnect() })
 const W = 300
 const H = 92
 const range = computed(() => {
-  const { bounded, limits } = sim.value.profile
-  return bounded ? [limits.lower, limits.upper] : [-7, 7]
+  const { bounded, lower, upper } = sim.value.truth
+  if (!bounded) return [-7, 7]
+  if (sim.value.measured) return [lower, upper]
+  const reach = (upper - lower) * Math.abs(sim.value.scale)
+  return [-reach, reach]
 })
 const line = (key, [lo, hi]) => trace.value
   .map((p, i) => (p[key] == null || p[key] < lo - 0.1 || p[key] > hi + 0.1 ? null : `${((i + HISTORY - trace.value.length) / HISTORY * W).toFixed(1)},${(H - 4 - ((p[key] - lo) / (hi - lo)) * (H - 8)).toFixed(1)}`))
@@ -209,8 +212,8 @@ const line = (key, [lo, hi]) => trace.value
 const actual = computed(() => line('y', range.value))
 const wanted = computed(() => line('r', range.value))
 const volts = computed(() => line('u', [-7, 7]))
-const unit = computed(() => (sim.value.profile.bounded ? sim.value.profile.units : 'rot/s'))
-const reading = computed(() => (sim.value.profile.bounded ? sim.value.position : sim.value.v))
+const unit = computed(() => (sim.value.truth.bounded ? (sim.value.measured ? sim.value.truth.units : '(not set)') : 'rot/s'))
+const reading = computed(() => (sim.value.truth.bounded ? sim.value.position : sim.value.v))
 
 const goal = computed(() => (sim.value.active && sim.value.setup.action === 'Setpoint' ? sim.value.setup.target : null))
 
@@ -230,8 +233,8 @@ const TESTS = ['Jog', 'Step', 'Ramp', 'Setpoint']
 <template>
   <figure ref="root" class="demo" :aria-label="`Interactive simulator: ${axis.toLowerCase()} in bench mode`">
     <div class="stage">
-      <Mechanism :axis="axis" :limits="sim.profile.limits" :x="sim.x" :goal="goal"
-        :movable="!sim.enabled && sim.profile.bounded" :hint="step?.kind === 'drag'" @move="moveByHand" />
+      <Mechanism :axis="axis" :limits="sim.truth" :x="sim.x" :goal="goal"
+        :movable="!sim.enabled && sim.truth.bounded" :hint="step?.kind === 'drag'" @move="moveByHand" />
       <div class="plot">
         <div class="controls">
           <button type="button" :class="{ hint: hintControl === 'enable', on: sim.enabled }" :aria-pressed="sim.enabled" @click="toggleEnable">
@@ -247,7 +250,7 @@ const TESTS = ['Jog', 'Step', 'Ramp', 'Setpoint']
           <polyline :points="volts" class="u" /><polyline :points="wanted" class="r" /><polyline :points="actual" class="y" />
         </svg>
         <div class="key">
-          <span class="y">{{ sim.profile.bounded ? 'Position' : 'Speed' }} <b>{{ reading.toFixed(2) }} {{ unit }}</b></span>
+          <span class="y">{{ sim.truth.bounded ? 'Position' : 'Speed' }} <b>{{ reading.toFixed(2) }} {{ unit }}</b></span>
           <span class="r">Setpoint</span>
           <span class="u">Volts <b>{{ sim.volts.toFixed(1) }}</b></span>
         </div>

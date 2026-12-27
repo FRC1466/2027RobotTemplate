@@ -17,7 +17,7 @@ export default defineConfig({
         { text: 'Overview', link: '/' },
         { text: 'Start in the simulator', link: '/start' },
         { text: 'The Elastic dashboard', link: '/dashboard' },
-        { text: 'Set the position', link: '/position' },
+        { text: 'Set the stops', link: '/position' },
       ] },
       { text: 'Mechanisms', items: [
         { text: 'Elevator', link: '/elevator' },
@@ -30,7 +30,6 @@ export default defineConfig({
       ] },
       { text: 'Reference', items: [
         { text: 'Messages and fixes', link: '/messages' },
-        { text: 'Profile fields', link: '/profile' },
       ] },
     ],
   },

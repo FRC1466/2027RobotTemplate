@@ -35,7 +35,7 @@ Shared coordination is GitHub, not a branch-local lock file. Check branch protec
 
 Identify the intended robot, revision, operating profile and match or practice objective. Compare the candidate, including local edits, with the last physically tested revision if known. Check whether a rollback still fits the installed hardware.
 
-- Inspect `Bench.AXIS`, `Constants.ENABLE_REAL_DRIVE`, tuning mode, temporary overrides, selected devices, CAN buses and calibration. Use `frc.py hardware` when an inventory exists. Reconcile it with code and wiring. A bench check can pass while skipping the full robot checks.
+- Inspect `Bench.SETUP`, `Constants.ENABLE_REAL_DRIVE`, tuning mode, temporary overrides, selected devices, CAN buses and calibration. Use `frc.py hardware` when an inventory exists. Reconcile it with code and wiring. A bench check can pass while skipping the full robot checks.
 - Confirm the selected autonomous routine, planner assets, actual field and alliance transforms, camera setup, controls, logging and unresolved faults. In this starter, check for practice-field defaults and unconfigured hardware before claiming competition readiness.
 - Inspect existing build evidence and the Gradle hooks. Use `frc-verify` as appropriate and run `gradlew.bat checkConstantsDeploy` on Windows or `./gradlew checkConstantsDeploy` on Unix for the local profile and path checks. Keep deployment tasks out of this check. Never enable hardware or change a gate to make it pass.
 

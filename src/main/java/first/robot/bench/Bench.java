@@ -1,7 +1,8 @@
 package first.robot.bench;
 
+import static first.robot.bench.BenchSetup.*;
+
 import first.robot.Constants;
-import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import java.util.Locale;
 import org.littletonrobotics.junction.LoggedOpModeRobot;
@@ -19,36 +20,49 @@ import org.wpilib.opmode.OpMode;
  * src/main/deploy/elastic-layout.json.
  */
 public final class Bench {
-  /** ELEVATOR, PIVOT or ROLLER boots only that mechanism. Null boots the full robot. */
-  public static final Axis AXIS = null;
-
   /**
-   * The real mechanism, required on hardware. In simulation it is optional; when it is set for the
-   * selected axis, the simulator uses its feedforward gains as the plant, so characterized gains
-   * make the sim match the real mechanism.
+   * The mechanism on the bench. Null boots the full robot. All it needs is the mechanism, the motor
+   * and its CAN ID:
+   *
+   * <pre>
+   * elevator(kraken(20))                       Kraken or Falcon
+   * pivot(neo(20))                             NEO on a SPARK MAX
+   * roller(vortex(20))                         NEO Vortex on a SPARK Flex
+   * elevator(kraken(20)).followerOpposed(21)   a second motor facing the first
+   * pivot(kraken(20)).bus("canivore")          not on CAN_S0
+   * </pre>
+   *
+   * The dashboard's Setup line is this line with everything measured so far added. Paste it here to
+   * keep it.
    */
-  public static final MechanismProfile REAL_PROFILE = null;
+  public static final BenchSetup SETUP = null;
 
   /**
    * In simulation and replay, this environment variable selects the axis without editing code, as
-   * {@code tools/sim/watch.ps1 -Bench PIVOT} does. {@link #AXIS} wins when both are set.
+   * {@code tools/sim/watch.ps1 -Bench PIVOT} does. {@link #SETUP} wins when both are set.
    */
   static final String SIM_AXIS_VARIABLE = "FRC_BENCH";
 
   private Bench() {}
 
-  /** The selected axis, or null for the full robot. */
-  public static Axis axis() {
-    if (AXIS != null) return AXIS;
+  /** The selected mechanism, or null for the full robot. */
+  private static BenchSetup setup() {
+    if (SETUP != null) return SETUP;
     if (Constants.currentMode == Constants.Mode.REAL) return null;
     String value = System.getenv(SIM_AXIS_VARIABLE);
     if (value == null || value.isBlank()) return null;
     try {
-      return Axis.valueOf(value.strip().toUpperCase(Locale.ROOT));
+      return BenchSetup.of(Axis.valueOf(value.strip().toUpperCase(Locale.ROOT)), kraken(20));
     } catch (IllegalArgumentException unknown) {
       throw new IllegalArgumentException(
           SIM_AXIS_VARIABLE + " must be ELEVATOR, PIVOT or ROLLER, not " + value);
     }
+  }
+
+  /** The selected axis, or null for the full robot. */
+  public static Axis axis() {
+    var setup = setup();
+    return setup == null ? null : setup.axis();
   }
 
   public static boolean selected() {
@@ -61,24 +75,16 @@ public final class Bench {
    */
   public static BenchRobot start(LoggedOpModeRobot robot) {
     robot.addOpMode(RobotMode.UTILITY, "Bench " + axis(), () -> new OpMode() {});
-    return new BenchRobot(axis(), REAL_PROFILE, Constants.currentMode);
+    return new BenchRobot(setup(), Constants.currentMode);
   }
 
   /**
-   * Called by {@code Constants.CheckDeploy}. Returns true after checking the bench profile when
-   * bench mode is selected, so the full-robot checks are skipped.
+   * Called by {@code Constants.CheckDeploy}. Returns true after checking the setup line when bench
+   * mode is selected, so the full-robot checks are skipped.
    */
   public static boolean checkDeploy() {
-    if (AXIS == null) return false;
-    validateReal(AXIS, REAL_PROFILE);
+    if (SETUP == null) return false;
+    SETUP.validate();
     return true;
-  }
-
-  static void validateReal(Axis axis, MechanismProfile profile) {
-    if (profile == null || profile.axis() != axis) {
-      throw new IllegalArgumentException(
-          "Set Bench.REAL_PROFILE to the verified " + axis + " profile");
-    }
-    profile.validateReal();
   }
 }
