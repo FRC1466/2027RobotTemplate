@@ -47,10 +47,10 @@ public class TunerConstants {
 
   // The type of motor used for the drive motor
   private static final DriveMotorArrangement kDriveMotorType =
-      DriveMotorArrangement.TalonFX_Integrated;
+      DriveMotorArrangement.TalonFX_Integrated_KrakenX60;
   // The type of motor used for the drive motor
   private static final SteerMotorArrangement kSteerMotorType =
-      SteerMotorArrangement.TalonFX_Integrated;
+      SteerMotorArrangement.TalonFX_Integrated_KrakenX44;
 
   // The remote sensor feedback type to use for the steer motors;
   // When not Pro-licensed, FusedCANcoder/SyncCANcoder automatically fall back to
@@ -88,17 +88,18 @@ public class TunerConstants {
     return RealBus.INSTANCE;
   }
 
-  public static SwerveDrivetrainConstants drivetrainConstants() {
+  public static SwerveDrivetrainConstants<Pigeon2Configuration> drivetrainConstants() {
     return RealBus.DRIVETRAIN;
   }
 
   private static class RealBus {
     private static final CANBus INSTANCE = new CANBus(CAN_BUS_NAME);
-    private static final SwerveDrivetrainConstants DRIVETRAIN =
-        new SwerveDrivetrainConstants()
+    private static final SwerveDrivetrainConstants<Pigeon2Configuration> DRIVETRAIN =
+        new SwerveDrivetrainConstants<Pigeon2Configuration>()
             .withNetwork(INSTANCE)
-            .withPigeon2Id(kPigeonId)
-            .withPigeon2Configs(pigeonConfigs);
+            .withPigeonType(SwerveDrivetrainConstants.PigeonArrangement.Pigeon2)
+            .withPigeonId(kPigeonId)
+            .withPigeonConfigs(pigeonConfigs);
   }
 
   // Theoretical free speed (m/s) at 12 V applied output;

@@ -1,7 +1,7 @@
 plugins {
     id "java"
     id "application"
-    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
+    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.diffplug.spotless" version "8.6.0"
 }
 
@@ -16,7 +16,7 @@ def ROBOT_MAIN_CLASS = "first.Main"
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             // Team number is loaded either from the .wpilib/wpilib_preferences.json
             // or from command line. If not found an exception will be thrown.
             // You can use getTeamOrDefault(team) instead of getTeamNumber if you
@@ -92,7 +92,7 @@ dependencies {
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
     def akit = new groovy.json.JsonSlurper().parse(file('vendordeps/AdvantageKit.json'))
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:${akit.version}"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:${akit.version}"
 
     systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
     systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)

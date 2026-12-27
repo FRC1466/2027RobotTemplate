@@ -53,6 +53,11 @@ public final class ExamplePivotIOHardware implements ExamplePivotIO {
     if (!healthy || profile.gains() == null || !io.setpoint(positionRad)) io.neutral();
   }
 
+  /** Does nothing: gains and limits come from the verified profile. Tune them in bench mode. */
+  @Override
+  public void configure(
+      double kP, double kD, double cruiseRadPerSec, double accelerationRadPerSecSq) {}
+
   @Override
   public void neutral() {
     io.neutral();

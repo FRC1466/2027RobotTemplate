@@ -3,6 +3,7 @@ package first.robot.bench;
 import first.robot.Constants;
 import first.robot.bench.MechanismCharacterization.Pass;
 import first.robot.subsystems.mechanism.MechanismIO;
+import first.robot.subsystems.mechanism.MechanismIOBlank;
 import first.robot.subsystems.mechanism.MechanismIOInputsAutoLogged;
 import first.robot.subsystems.mechanism.MechanismIOSim;
 import first.robot.subsystems.mechanism.MechanismProfile;
@@ -132,7 +133,7 @@ public final class MechanismBench extends FullSubsystem {
             mode,
             () -> MechanismIO.hardware(profile),
             () -> new MechanismIOSim(profile),
-            () -> new MechanismIO() {}),
+            MechanismIOBlank::new),
         new BenchDashboard(profile));
   }
 

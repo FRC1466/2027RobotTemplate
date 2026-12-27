@@ -1,4 +1,4 @@
-"""Read WPILOG 1.x without external dependencies.
+"""Read WPILOG 1.x, plain or XZ-compressed (.wpilogxz), without external dependencies.
 
 Format reference: https://github.com/wpilibsuite/allwpilib/blob/main/datalog/doc/datalog.adoc
 Only standard primitive types are decoded. Struct/protobuf/raw data stays opaque.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import heapq
+import lzma
 import math
 import struct
 from pathlib import Path
@@ -22,8 +23,31 @@ class TruncatedReadError(LogError):
     pass
 
 
+def _open(path):
+    path = Path(path)
+    return lzma.open(path, "rb") if path.suffix == ".wpilogxz" else path.open("rb")
+
+
+def _read_available(stream, size):
+    """Read up to size bytes, stopping early where a compressed log was cut off."""
+    data = b""
+    while len(data) < size:
+        try:
+            chunk = stream.read1(size - len(data)) if isinstance(stream, lzma.LZMAFile) else stream.read(size - len(data))
+        except EOFError as exc:  # LZMAFile raises this when the end-of-stream marker is missing.
+            if data:
+                break
+            raise TruncatedReadError("Truncated log: compressed stream ended early") from exc
+        except lzma.LZMAError as exc:
+            raise LogError(f"Corrupt compressed log: {exc}") from exc
+        if not chunk:
+            break
+        data += chunk
+    return data
+
+
 def _read(stream, size):
-    data = stream.read(size)
+    data = _read_available(stream, size)
     if len(data) != size:
         raise TruncatedReadError(f"Truncated log at byte {stream.tell()}: expected {size} bytes")
     return data
@@ -95,7 +119,7 @@ def _finite_json(value):
 def records(path, *, allow_truncated=False, diagnostics=None):
     """Yield (timestamp_us, entry_definition, data). Controls are applied in file order."""
     active, generations = {}, {}
-    with Path(path).open("rb") as stream:
+    with _open(path) as stream:
         if _read(stream, 6) != b"WPILOG":
             raise LogError("Not a WPILOG file")
         version = int.from_bytes(_read(stream, 2), "little")
@@ -106,10 +130,10 @@ def records(path, *, allow_truncated=False, diagnostics=None):
             raise LogError("Extra header exceeds 64 MiB reader limit")
         _read(stream, size)
         while True:
-            first = stream.read(1)
-            if not first:
-                return
             try:
+                first = _read_available(stream, 1)
+                if not first:
+                    return
                 flags = first[0]
                 if flags & 0x80:
                     raise LogError("Reserved record-header bit set")

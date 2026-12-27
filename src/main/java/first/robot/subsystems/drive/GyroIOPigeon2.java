@@ -15,22 +15,22 @@ import com.ctre.phoenix6.hardware.Pigeon2;
 import first.robot.generated.TunerConstants;
 import java.util.Queue;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
 /** IO implementation for Pigeon 2. */
 public class GyroIOPigeon2 implements GyroIO {
   private final Pigeon2 pigeon =
-      new Pigeon2(TunerConstants.drivetrainConstants().Pigeon2Id, TunerConstants.canBus());
+      new Pigeon2(TunerConstants.drivetrainConstants().PigeonId, TunerConstants.canBus());
   private final StatusSignal<Angle> yaw = pigeon.getYaw();
   private final Queue<Double> yawPositionQueue;
   private final Queue<Double> yawTimestampQueue;
   private final StatusSignal<AngularVelocity> yawVelocity = pigeon.getAngularVelocityZWorld();
 
   public GyroIOPigeon2() {
-    if (TunerConstants.drivetrainConstants().Pigeon2Configs != null) {
-      pigeon.getConfigurator().apply(TunerConstants.drivetrainConstants().Pigeon2Configs);
+    if (TunerConstants.drivetrainConstants().PigeonConfigs != null) {
+      pigeon.getConfigurator().apply(TunerConstants.drivetrainConstants().PigeonConfigs);
     } else {
       pigeon.getConfigurator().apply(new Pigeon2Configuration());
     }
@@ -47,7 +47,7 @@ public class GyroIOPigeon2 implements GyroIO {
   public void updateInputs(GyroIOInputs inputs) {
     inputs.connected = BaseStatusSignal.refreshAll(yaw, yawVelocity).equals(StatusCode.OK);
     inputs.yawPosition = Rotation2d.fromDegrees(yaw.getValueAsDouble());
-    inputs.yawVelocityRadPerSec = Units.degreesToRadians(yawVelocity.getValueAsDouble());
+    inputs.yawVelocityRadPerSec = UnitConversions.degreesToRadians(yawVelocity.getValueAsDouble());
 
     inputs.odometryYawTimestamps =
         yawTimestampQueue.stream().mapToDouble((Double value) -> value).toArray();

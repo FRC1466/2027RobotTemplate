@@ -8,23 +8,24 @@ import bline.following.DriveType;
 import bline.path.Path;
 import first.robot.Constants;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.vision.VisionConstants;
 import first.robot.util.LoggedTunableNumber;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
@@ -39,6 +40,10 @@ import org.wpilib.util.Alert.Level;
  *   <li>Every path drawn in BLine Web and exported to {@code deploy/autos/paths/}, listed as
  *       "Drawn: name" with no code changes.
  * </ul>
+ *
+ * <p>Each routine is published as an autonomous OpMode, so it is picked in the Driver Station. The
+ * selection is a logged Driver Station input. Replay finds it by name, so renaming a routine makes
+ * older logs replay {@link #DO_NOTHING}.
  */
 public final class AutoRoutines {
   /** Drawn paths have no routine of their own, so they get one whole-auto limit. */
@@ -80,7 +85,7 @@ public final class AutoRoutines {
         errors.add("Duplicate routine name: " + DRAWN_PREFIX + name);
       }
       try {
-        var path = new Path(autosDirectory, name);
+        var path = DrawnPaths.load(autosDirectory, name);
         checkPath(path);
         if (path.getAuthoredStartPose().isEmpty()) {
           throw new IllegalArgumentException("A drawn auto must start with a waypoint");
@@ -131,8 +136,7 @@ public final class AutoRoutines {
   private final Drive drive;
   private final AutoFieldOverlay overlay = new AutoFieldOverlay();
   private final File autosDirectory = new File(Filesystem.getDeployDirectory(), "autos");
-  private final LoggedNetworkChooser<AutoRoutine> chooser =
-      new LoggedNetworkChooser<>("Auto Routine");
+  private final Map<Long, AutoRoutine> routinesByOpMode = new HashMap<>();
   private final Scheduler scheduler = Scheduler.getDefault();
   private final AutoInputsAutoLogged inputs = new AutoInputsAutoLogged();
   // Raising this lowers the fastest speed a path can stop from without overshoot. See AutoPaths.
@@ -165,19 +169,23 @@ public final class AutoRoutines {
       configFault.set(true);
     }
 
-    chooser.addDefault(DO_NOTHING.name(), DO_NOTHING);
+    publish(DO_NOTHING, "");
     routines.addAll(Autos.routines());
     for (String name : drawnPathNames(autosDirectory)) {
       routines.add(
           new AutoRoutine(
               DRAWN_PREFIX + name, DRAWN_PATH_TIMEOUT_SECONDS, auto -> auto.followDrawn(name)));
     }
-    routines.forEach(routine -> chooser.add(routine.name(), routine));
+    for (var routine : routines) {
+      publish(routine, routine.name().startsWith(DRAWN_PREFIX) ? "Drawn" : "Java");
+    }
+    RobotState.publishOpModes();
     Autos.registerEvents();
 
-    var field = VisionConstants.aprilTagLayout;
-    FlippingUtil.fieldSizeX = field.getFieldLength();
-    FlippingUtil.fieldSizeY = field.getFieldWidth();
+    // BLine flips x to fieldSizeX - x. With the origin at the field center that must be -x, so the
+    // sizes are zero here, not the field's dimensions.
+    FlippingUtil.fieldSizeX = 0;
+    FlippingUtil.fieldSizeY = 0;
     FlippingUtil.symmetryType = FlippingUtil.FieldSymmetry.kRotational;
     follower =
         new FollowPath.Builder(
@@ -217,9 +225,20 @@ public final class AutoRoutines {
     return inputs.enabled;
   }
 
+  private void publish(AutoRoutine routine, String group) {
+    routinesByOpMode.put(
+        RobotState.addOpMode(RobotMode.AUTONOMOUS, routine.name(), group), routine);
+  }
+
+  AutoRoutine selected() {
+    return routinesByOpMode.getOrDefault(RobotState.getOpModeId(), DO_NOTHING);
+  }
+
+  /** The Driver Station only reports the autonomous selection while it is in autonomous mode. */
   public String selectedName() {
-    var selected = chooser.get();
-    return selected == null ? DO_NOTHING.name() : selected.name();
+    return RobotState.isAutonomous()
+        ? selected().name()
+        : "Set Driver Station to autonomous to check";
   }
 
   public void periodic(boolean ownsDrive) {
@@ -252,10 +271,7 @@ public final class AutoRoutines {
   private void start() {
     fault.set(false);
     overlay.clear();
-    var routine = chooser.get();
-    if (routine == null) {
-      routine = DO_NOTHING;
-    }
+    var routine = selected();
     Logger.recordOutput("Auto/Selected", routine.name());
     Logger.recordOutput("Auto/Segment", "");
     if (routine == DO_NOTHING) {
@@ -325,7 +341,7 @@ public final class AutoRoutines {
     return lastStatus;
   }
 
-  /** Routines in chooser order, after Do Nothing. */
+  /** Every routine except Do Nothing. */
   List<AutoRoutine> routines() {
     return routines;
   }

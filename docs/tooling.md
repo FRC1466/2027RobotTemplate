@@ -105,6 +105,8 @@ New records have `status: planned`, `actual_settings: null`, no measurements/obs
 
 ## WPILOG
 
+Every log command reads both `.wpilog` and the compressed `.wpilogxz` that AdvantageKit writes on the robot. A robot that lost power leaves a `.wpilogxz` without its end marker. Add `--allow-truncated` to analyze what was saved.
+
 `log <file> --list [--match <glob>] [--limit N]`
 
 Lists entry ID/lifetime generation, name, type, last metadata, count and first/last sample timestamps. By default at most 2,000 entries are returned, with a total and truncation flag. A matching declared signal with zero samples is distinguished from an absent selector.
@@ -117,7 +119,7 @@ The reader streams the file, processes control records in file order, and handle
 
 `--stats` reports sample-weighted scalar min/max/mean and linearly interpolated p50/p95/p99. Boolean and array signals are not converted into scalar numeric statistics. Numeric summaries exclude nonfinite values and count them. Nonfinite values in extracted data become JSON `null`; they are never silently treated as zero. Percentile storage is capped per entry lifetime (default 200,000, maximum 1,000,000). If capped, percentiles use the first finite samples in file order and `percentiles_exact: false`; min/max/mean still use all finite samples in the window. Do not treat capped percentiles as an unbiased estimate or sample-weighted means as time-weighted means.
 
-Standard boolean, int64, float, double, string and their array types are decoded. Other payloads (including raw, structs, protobufs, schemas) remain opaque: byte size, SHA-256 and a short hex preview. Changes to opaque payloads are detected by hash but their meaning is not inferred. Primitive array/string output is bounded by record size, not by sample count; select narrow signals/windows before returning large arrays to an agent. The reader rejects malformed/truncated records and unsupported major versions, and caps record/extra-header sizes at 64 MiB. On a parse error, no partial success report is emitted. This does not read .hoot or Driver Station .dslog formats, infer units for undocumented signals, replay robot code, or implement schema-aware pose decoding.
+Standard boolean, int64, float, double, string and their array types are decoded. Other payloads (including raw, structs, protobufs, schemas) remain opaque: byte size, SHA-256 and a short hex preview. Changes to opaque payloads are detected by hash but their meaning is not inferred. Primitive array/string output is bounded by record size, not by sample count; select narrow signals/windows before returning large arrays to an agent. The reader rejects malformed/truncated records and unsupported major versions, and caps record/extra-header sizes at 64 MiB. On a parse error, no partial success report is emitted. This does not read .hoot (including vendor logs embedded in an AdvantageKit log) or Driver Station .dslog formats, infer units for undocumented signals, replay robot code, or implement schema-aware pose decoding.
 
 Compare runs by extracting comparable signals/windows from each, aligning to an explicit event, and checking configuration/hardware comparability. There is no automatic causal diagnosis or controller tuning in the parser.
 

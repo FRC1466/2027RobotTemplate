@@ -10,7 +10,7 @@ import bline.path.Path.TranslationTarget;
 import bline.path.Path.Waypoint;
 import first.robot.generated.TunerConstants;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.drive.GyroIO;
+import first.robot.subsystems.drive.GyroIOBlank;
 import first.robot.subsystems.drive.ModuleIOSim;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
@@ -55,7 +56,7 @@ class AutoRoutinesSimTest {
     SimHooks.pauseTiming();
     drive =
         new Drive(
-            new GyroIO() {},
+            new GyroIOBlank(),
             new ModuleIOSim(TunerConstants.FrontLeft),
             new ModuleIOSim(TunerConstants.FrontRight),
             new ModuleIOSim(TunerConstants.BackLeft),
@@ -102,6 +103,24 @@ class AutoRoutinesSimTest {
   }
 
   @Test
+  void driverStationOpModePicksTheRoutine() {
+    RobotState.observeUserProgramStarting(); // LoggedRobot does this; OpModes read as 0 before it.
+    var options = DriverStationSim.getOpModeOptions();
+    assertEquals(autos.routines().size() + 1, options.length);
+    try {
+      for (var option : options) {
+        DriverStationSim.setOpMode(option.id);
+        DriverStationSim.notifyNewData();
+        assertEquals(option.name, autos.selected().name());
+      }
+    } finally {
+      DriverStationSim.setOpMode(0);
+      DriverStationSim.notifyNewData();
+    }
+    assertEquals("Do Nothing", autos.selected().name(), "no selection");
+  }
+
+  @Test
   void outAndBackEndsAtItsStart() {
     String status =
         runToEnd(
@@ -113,8 +132,8 @@ class AutoRoutinesSimTest {
                   auto.follow(AutoPaths.driveBack1Meter());
                 }));
     assertEquals("Completed", status);
-    assertEquals(2.0, drive.getPose().getX(), 0.08);
-    assertEquals(4.0, drive.getPose().getY(), 0.08);
+    assertEquals(6.0, drive.getPose().getX(), 0.08);
+    assertEquals(0.0, drive.getPose().getY(), 0.08);
   }
 
   @Test
@@ -125,8 +144,8 @@ class AutoRoutinesSimTest {
       autos.updateInputs();
       String status = runToEnd(AutoRoutine.singlePath("Red", 5, AutoPaths::drive1Meter));
       assertEquals("Completed", status);
-      // Blue end pose (3, 4, 0 deg), transformed with the field's configured symmetry.
-      Pose2d expected = FlippingUtil.flipFieldPose(new Pose2d(3, 4, Rotation2d.ZERO));
+      // Blue ends at (5, 0, 180 deg). Red is the same drive from the other end of the field.
+      Pose2d expected = new Pose2d(-5, 0, Rotation2d.ZERO);
       Pose2d actual = drive.getPose();
       assertEquals(expected.getX(), actual.getX(), 0.08);
       assertEquals(expected.getY(), actual.getY(), 0.08);
@@ -164,13 +183,10 @@ class AutoRoutinesSimTest {
 
       // Written out instead of calling FlippingUtil, so the test does not share the code under
       // test.
-      double length = FlippingUtil.fieldSizeX;
-      double width = FlippingUtil.fieldSizeY;
       Pose2d expected =
           switch (symmetry) {
-            case kRotational ->
-                new Pose2d(length - 3.5, width - 2.0, heading.plus(Rotation2d.k180deg));
-            case kMirrored -> new Pose2d(length - 3.5, 2.0, Rotation2d.k180deg.minus(heading));
+            case kRotational -> new Pose2d(-3.5, -2.0, heading.plus(Rotation2d.k180deg));
+            case kMirrored -> new Pose2d(-3.5, 2.0, Rotation2d.k180deg.minus(heading));
           };
       Pose2d actual = drive.getPose();
       assertEquals(expected.getX(), actual.getX(), 0.08, symmetry + " x");
@@ -211,17 +227,17 @@ class AutoRoutinesSimTest {
                   // show up as a jump in odometry.
                   auto.follow(
                       new Path(
-                          new Waypoint(2.0, 4.6, Rotation2d.ZERO),
-                          new Waypoint(3.0, 4.0, Rotation2d.ZERO)));
+                          new Waypoint(6.0, 0.6, Rotation2d.k180deg),
+                          new Waypoint(5.0, 0.0, Rotation2d.k180deg)));
                 }));
     assertEquals("Completed", status);
-    assertEquals(2.0, afterStart[0].getX(), 1e-6);
-    assertEquals(4.0, afterStart[0].getY(), 1e-6);
+    assertEquals(6.0, afterStart[0].getX(), 1e-6);
+    assertEquals(0.0, afterStart[0].getY(), 1e-6);
     assertEquals(
         0, afterWait[0].getTranslation().getDistance(afterStart[0].getTranslation()), 0.01);
     assertTrue(largestJumpMeters < 0.15, "odometry jumped " + largestJumpMeters + " m");
-    assertEquals(3.0, drive.getPose().getX(), 0.08);
-    assertEquals(4.0, drive.getPose().getY(), 0.08);
+    assertEquals(5.0, drive.getPose().getX(), 0.08);
+    assertEquals(0.0, drive.getPose().getY(), 0.08);
   }
 
   @Test
@@ -245,7 +261,7 @@ class AutoRoutinesSimTest {
                     afterStart[0] = drive.getPose();
                   }));
       assertEquals("Completed", status);
-      Pose2d expected = FlippingUtil.flipFieldPose(authored);
+      Pose2d expected = new Pose2d(-2.0, -1.5, Rotation2d.fromDegrees(-150));
       assertEquals(expected.getX(), afterStart[0].getX(), 1e-6);
       assertEquals(expected.getY(), afterStart[0].getY(), 1e-6);
       assertEquals(0, afterStart[0].getRotation().minus(expected.getRotation()).getDegrees(), 1e-6);
@@ -316,6 +332,18 @@ class AutoRoutinesSimTest {
                 }));
     assertTrue(status.startsWith("Path did not reach its endpoint"), status);
     assertTrue(!reachedLaterStep[0]);
+  }
+
+  /** BLine Web saves blue-corner coordinates. drive-1m.json starts 2 m from the blue wall. */
+  @Test
+  void drawnPathIsConvertedToCenterCoordinates() {
+    assertEquals(
+        "Completed",
+        runToEnd(new AutoRoutine("Drawn Check", 5, auto -> auto.followDrawn("drive-1m"))));
+    Pose2d pose = drive.getPose();
+    assertEquals(16.541 / 2 - 3.0, pose.getX(), 0.08);
+    assertEquals(8.069 / 2 - 4.0, pose.getY(), 0.08);
+    assertEquals(0, pose.getRotation().minus(Rotation2d.k180deg).getDegrees(), 3);
   }
 
   @Test

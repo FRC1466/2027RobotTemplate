@@ -6,12 +6,15 @@ import bline.path.Path.PathConstraints;
 import bline.path.Path.RotationTarget;
 import bline.path.Path.TranslationTarget;
 import bline.path.Path.Waypoint;
+import first.robot.util.FieldFrame;
 import org.wpilib.math.geometry.Rotation2d;
 
 /**
- * Paths defined in Java. Coordinates are meters and are written from the blue alliance's side;
- * BLine flips them for red. Speeds, accelerations, and end tolerances default to {@code
- * deploy/autos/config.json}. Override them for one path with {@link PathConstraints}.
+ * Paths defined in Java. Coordinates are meters from the field center, with +X toward the blue
+ * alliance wall and +Y to the left when facing blue. Write paths for blue; BLine flips them for
+ * red. A blue robot facing the other alliance has a heading of 180 degrees. Speeds, accelerations,
+ * and end tolerances default to {@code deploy/autos/config.json}. Override them for one path with
+ * {@link PathConstraints}.
  *
  * <p>Add each path as a {@code public static Path name()} method with no parameters. The build's
  * {@code validateAutos} task finds and checks every such method automatically.
@@ -47,33 +50,33 @@ public final class AutoPaths {
   private AutoPaths() {}
 
   /** Blue-side practice start shared by the starter paths. */
-  private static final double START_X = 2.0;
+  private static final double START_X = 6.0;
 
-  private static final double START_Y = 4.0;
+  private static final double START_Y = 0.0;
 
   public static Path drive1Meter() {
     return new Path(
-        new Waypoint(START_X, START_Y, Rotation2d.ZERO),
-        new Waypoint(START_X + 1, START_Y, Rotation2d.ZERO));
+        new Waypoint(START_X, START_Y, FieldFrame.AWAY_FROM_BLUE),
+        new Waypoint(START_X - 1, START_Y, FieldFrame.AWAY_FROM_BLUE));
   }
 
   public static Path strafe1Meter() {
     return new Path(
-        new Waypoint(START_X, START_Y, Rotation2d.ZERO),
-        new Waypoint(START_X, START_Y + 1, Rotation2d.ZERO));
+        new Waypoint(START_X, START_Y, FieldFrame.AWAY_FROM_BLUE),
+        new Waypoint(START_X, START_Y - 1, FieldFrame.AWAY_FROM_BLUE));
   }
 
   public static Path turn90Degrees() {
     return new Path(
-        new Waypoint(START_X, START_Y, Rotation2d.ZERO),
-        new Waypoint(START_X, START_Y, Rotation2d.CCW_90DEG));
+        new Waypoint(START_X, START_Y, FieldFrame.AWAY_FROM_BLUE),
+        new Waypoint(START_X, START_Y, Rotation2d.CW_90DEG));
   }
 
   /** Return leg for the out-and-back example. Starts where {@link #drive1Meter()} ends. */
   public static Path driveBack1Meter() {
     return new Path(
         new PathConstraints().setMaxVelocityMetersPerSec(0.5),
-        new Waypoint(START_X + 1, START_Y, Rotation2d.ZERO),
-        new Waypoint(START_X, START_Y, Rotation2d.ZERO));
+        new Waypoint(START_X - 1, START_Y, FieldFrame.AWAY_FROM_BLUE),
+        new Waypoint(START_X, START_Y, FieldFrame.AWAY_FROM_BLUE));
   }
 }

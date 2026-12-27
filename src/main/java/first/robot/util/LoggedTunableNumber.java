@@ -5,16 +5,20 @@ package first.robot.util;
 
 import first.robot.Constants;
 import java.util.function.DoubleSupplier;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
+import org.wpilib.tunable.TunableDouble;
+import org.wpilib.tunable.Tunables;
 
-/** A configured default with an AdvantageKit-logged override in tuning mode. */
+/**
+ * A configured default with an override in tuning mode. AdvantageKit logs the override and replays
+ * it. Dashboards edit it at {@code /Tunables/<key>}.
+ */
 public final class LoggedTunableNumber implements DoubleSupplier {
   private final double defaultValue;
-  private final LoggedNetworkNumber tuner;
+  private final TunableDouble tuner;
 
   public LoggedTunableNumber(String key, double defaultValue) {
     this.defaultValue = defaultValue;
-    tuner = Constants.TUNING_MODE ? new LoggedNetworkNumber("/Tuning/" + key, defaultValue) : null;
+    tuner = Constants.TUNING_MODE ? Tunables.addDouble(key, defaultValue) : null;
   }
 
   public double get() {

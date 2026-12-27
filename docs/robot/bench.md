@@ -10,7 +10,7 @@ Bench mode boots a single elevator, pivot, or roller and nothing else. No drivet
 | Bench logic, dashboard inputs, characterization | [`first.robot.bench`](../../src/main/java/first/robot/bench) |
 | Motor IO shared with robot subsystems | [`first.robot.subsystems.mechanism`](../../src/main/java/first/robot/subsystems/mechanism): `MechanismProfile`, `MechanismIO`, `MechanismIOTalonFX`, `MechanismIOSpark`, `MechanismIOSim` |
 | Hooks into the robot | `Robot.java` (one `Bench` line picks bench or `RobotContainer`) and `Constants.CheckDeploy` (one line) |
-| Dashboard | Bench tab in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Bench/` |
+| Dashboard | Bench tab in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Tunables/Bench/` |
 | Tests | [`src/test/java/first/robot/bench`](../../src/test/java/first/robot/bench) |
 
 **Remove bench mode:** delete `first.robot.bench` and its tests, the `Bench` lines in `Robot.java` (keep `new RobotContainer()`) and `Constants.CheckDeploy`, and the Bench tab. The `subsystems/mechanism` package stays because the example subsystems use it.
@@ -67,7 +67,7 @@ The Talon path uses Motion Magic. The SPARK path does not use MAXMotion. A WPILi
 | **Use fitted gains** | Copies **Candidate PIDF** into the gain fields, which then apply like a manual edit. |
 | **Clear runs** | Discards collected characterization runs. |
 
-**Next run** says what the next bumper hold will do, or why it's blocked. **Settings status** reports the last accepted or rejected edit. Every dashboard value is an AdvantageKit-logged input, so a log replays exactly what was set.
+**Next run** says what the next bumper hold will do, or why it's blocked. **Settings status** reports the last accepted or rejected edit. Every dashboard value is a WPILib tunable that AdvantageKit logs, so a log replays exactly what was set. To replay a bench log, select the same axis with `FRC_BENCH` or `Bench.AXIS`; otherwise the full robot boots and the bench inputs are ignored.
 
 ## Run
 

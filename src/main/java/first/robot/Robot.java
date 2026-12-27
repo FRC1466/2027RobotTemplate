@@ -3,10 +3,14 @@
 
 package first.robot;
 
+import com.ctre.phoenix6.SignalLogger;
+import com.revrobotics.util.StatusLogger;
 import first.robot.bench.Bench;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Properties;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
@@ -15,10 +19,16 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.hardware.power.PowerDistribution;
+import org.wpilib.hardware.power.PowerDistribution.ModuleType;
 
 public class Robot extends LoggedRobot {
+  /** Staging folder for Phoenix and REV logs while AdvantageKit copies them into its own log. */
+  private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
+
   private final RobotLoop robotLoop;
-  private final RobotDiagnostics diagnostics = new RobotDiagnostics();
+  private final RobotDiagnostics diagnostics;
   private final Scheduler scheduler = Scheduler.getDefault();
 
   public Robot() {
@@ -29,23 +39,42 @@ public class Robot extends LoggedRobot {
     boolean bench = Bench.selected();
     Logger.recordMetadata("OperatingProfile", bench ? "Bench " + Bench.axis() : "Full robot");
     Logger.recordMetadata("TuningMode", Boolean.toString(Constants.TUNING_MODE));
+    WPILOGWriter logFile = null;
     switch (Constants.currentMode) {
       case REAL -> {
-        Logger.addDataReceiver(new WPILOGWriter());
+        logFile = new WPILOGWriter();
+        Logger.addDataReceiver(logFile);
         Logger.addDataReceiver(new NT4Publisher());
+        Logger.setVendorLogDirectory(VENDOR_LOG_DIRECTORY);
+        if (Constants.LOG_POWER_DISTRIBUTION) {
+          Logger.enablePowerDistributionLogging(
+              new PowerDistribution(CANPort.CAN_S0, 1, ModuleType.REV));
+        }
       }
       case SIM -> {
-        Logger.addDataReceiver(new WPILOGWriter("logs"));
+        // Name the file here. Windows cannot rename an open log, so automatic naming never
+        // finishes.
+        String startTime =
+            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yy-MM-dd_HH-mm-ss"));
+        logFile = new WPILOGWriter("logs/akit_" + startTime + ".wpilogxz");
+        Logger.addDataReceiver(logFile);
         Logger.addDataReceiver(new NT4Publisher());
       }
       case REPLAY -> {
         setUseTiming(false);
         String logPath = LogFileUtil.findReplayLog();
         Logger.setReplaySource(new WPILOGReader(logPath));
-        Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+        Logger.addDataReceiver(
+            new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")).withNoCompression());
       }
     }
     Logger.start();
+    if (Constants.currentMode == Constants.Mode.REAL) {
+      // Both loggers start on their own. Set their folder after Logger.start and before any device.
+      SignalLogger.setPath(VENDOR_LOG_DIRECTORY);
+      StatusLogger.setLogDirectory(VENDOR_LOG_DIRECTORY);
+    }
+    diagnostics = new RobotDiagnostics(logFile);
     robotLoop = bench ? Bench.start() : new RobotContainer();
   }
 

@@ -68,8 +68,15 @@ function Set-JavaHome {
   if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) { return }
   if (Get-Command java -ErrorAction SilentlyContinue) { return }
   $jdk = Get-ChildItem -Path (Join-Path $env:PUBLIC 'wpilib') -Directory -ErrorAction SilentlyContinue |
-    Sort-Object Name -Descending |
-    ForEach-Object { Join-Path $_.FullName 'jdk' } |
+    # Newest year first, and a year's release or beta before its alphas (2027 before 2027_alpha7).
+    Sort-Object @{ Expression = { $_.Name.Split('_')[0] }; Descending = $true }, Name |
+    # Since the 2027 beta, the JDK is in jdk\<Java version> instead of jdk.
+    ForEach-Object {
+      $jdkRoot = Join-Path $_.FullName 'jdk'
+      Get-ChildItem -Path $jdkRoot -Directory -Filter '2*' -ErrorAction SilentlyContinue |
+        ForEach-Object FullName
+      $jdkRoot
+    } |
     Where-Object { Test-Path (Join-Path $_ 'bin\java.exe') } |
     Select-Object -First 1
   if (-not $jdk) {

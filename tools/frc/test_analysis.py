@@ -2,6 +2,7 @@
 
 import io
 import json
+import lzma
 import struct
 import tempfile
 import unittest
@@ -46,6 +47,23 @@ class AnalysisTest(unittest.TestCase):
         result = self.cli("events", "--signal", "button[0]", "--start", "2")
         self.assertEqual([e["time"] for e in result["events"]], [3, 4])
         self.cli("events", "--signal", "missing", status=2)
+
+    def test_reads_compressed_logs_and_the_intact_part_of_a_cut_one(self):
+        # Varied values, so the cut stream still decompresses to whole records before the cut.
+        samples = [(i / 50, 1, ((i * 7919) % 10007) / 10007) for i in range(20000)]
+        self.log([("speed", "double")], samples)
+        plain, self.path = self.path, self.path.with_suffix(".wpilogxz")
+        data = lzma.compress(plain.read_bytes())
+        self.path.write_bytes(data)
+        whole = self.cli("log", "--signal", "speed", "--stats")
+        self.assertTrue(whole["complete"])
+        self.assertEqual(whole["statistics"][0]["window_samples"], len(samples))
+
+        self.path.write_bytes(data[:len(data) // 2])
+        self.cli("log", "--signal", "speed", "--stats", status=2)
+        cut = self.cli("log", "--signal", "speed", "--stats", "--allow-truncated")
+        self.assertFalse(cut["complete"])
+        self.assertGreater(cut["statistics"][0]["window_samples"], 0)
 
     def test_cycles_preserve_unpaired_restarted_and_incomplete_attempts(self):
         self.log([("start", "boolean"), ("done", "boolean")],

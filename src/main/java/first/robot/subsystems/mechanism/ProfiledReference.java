@@ -10,7 +10,7 @@ import org.wpilib.math.trajectory.TrapezoidProfile;
 final class ProfiledReference {
   private final boolean bounded;
   private MechanismProfile.Limits limits;
-  private TrapezoidProfile trapezoid;
+  private TrapezoidProfile.Constraints constraints;
   private TrapezoidProfile.State state = new TrapezoidProfile.State();
   private double acceleration;
   private boolean tracking;
@@ -21,9 +21,7 @@ final class ProfiledReference {
 
   void limits(MechanismProfile.Limits limits) {
     this.limits = limits;
-    trapezoid =
-        new TrapezoidProfile(
-            new TrapezoidProfile.Constraints(limits.profileSpeed(), limits.acceleration()));
+    constraints = new TrapezoidProfile.Constraints(limits.profileSpeed(), limits.acceleration());
     reset();
   }
 
@@ -53,7 +51,8 @@ final class ProfiledReference {
     TrapezoidProfile.State next;
     if (bounded) {
       var goal = new TrapezoidProfile.State(Math.clamp(target, limits.lower(), limits.upper()), 0);
-      next = trapezoid.calculate(dt, state, goal);
+      var sample = TrapezoidProfile.generate(constraints, state, goal).sampleAt(dt);
+      next = new TrapezoidProfile.State(sample.position, sample.velocity);
     } else {
       double speed = Math.clamp(target, -limits.profileSpeed(), limits.profileSpeed());
       double step = limits.acceleration() * dt;

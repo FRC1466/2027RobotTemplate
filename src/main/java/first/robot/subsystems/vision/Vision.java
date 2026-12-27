@@ -10,6 +10,7 @@ package first.robot.subsystems.vision;
 import static first.robot.subsystems.vision.VisionConstants.*;
 
 import first.robot.subsystems.vision.VisionIO.PoseObservationType;
+import first.robot.util.FieldFrame;
 import java.util.LinkedList;
 import java.util.List;
 import org.littletonrobotics.junction.Logger;
@@ -116,10 +117,10 @@ public class Vision {
                     > maxZError // Must have realistic Z coordinate
 
                 // Must be within the field boundaries
-                || observation.pose().getX() < 0.0
-                || observation.pose().getX() > aprilTagLayout.getFieldLength()
-                || observation.pose().getY() < 0.0
-                || observation.pose().getY() > aprilTagLayout.getFieldWidth();
+                || !FieldFrame.onField(
+                    observation.pose(),
+                    aprilTagLayout.getFieldLength(),
+                    aprilTagLayout.getFieldWidth());
 
         // Add pose to log
         robotPoses.add(observation.pose());

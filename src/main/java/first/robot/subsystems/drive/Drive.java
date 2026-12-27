@@ -12,6 +12,7 @@ import static org.wpilib.units.Units.MetersPerSecond;
 import first.robot.Constants;
 import first.robot.Constants.Mode;
 import first.robot.generated.TunerConstants;
+import first.robot.util.FieldFrame;
 import first.robot.util.FullSubsystem;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -48,6 +49,10 @@ public class Drive extends FullSubsystem {
               Math.hypot(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
               Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
+  /** Until a path or vision sets the pose, assume the robot faces away from the blue wall. */
+  private static final Pose2d START_POSE =
+      new Pose2d(Translation2d.ZERO, FieldFrame.AWAY_FROM_BLUE);
+
   static final Lock odometryLock = new ReentrantLock();
   private final GyroIO gyroIO;
   private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
@@ -66,10 +71,10 @@ public class Drive extends FullSubsystem {
         new SwerveModulePosition()
       };
   private final SwerveDrivePoseEstimator poseEstimator =
-      new SwerveDrivePoseEstimator(kinematics, rawGyroRotation, lastModulePositions, Pose2d.ZERO);
+      new SwerveDrivePoseEstimator(kinematics, rawGyroRotation, lastModulePositions, START_POSE);
   private final SwerveDriveOdometry simOdometry =
       Constants.currentMode == Mode.SIM
-          ? new SwerveDriveOdometry(kinematics, rawGyroRotation, lastModulePositions, Pose2d.ZERO)
+          ? new SwerveDriveOdometry(kinematics, rawGyroRotation, lastModulePositions, START_POSE)
           : null;
 
   public Drive(

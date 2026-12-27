@@ -1,11 +1,13 @@
 package first.robot.subsystems.example;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 /**
  * Pivot hardware boundary. Angles are pivot angles above horizontal, already converted from motor
  * rotations. Apply the gear ratio exactly once, here in the IO, in real and simulation IO alike.
  */
+@GenerateBlank
 public interface ExamplePivotIO {
   @AutoLog
   public static class ExamplePivotIOInputs {
@@ -27,14 +29,13 @@ public interface ExamplePivotIO {
     return ExamplePivotConstants.MOTOR_NAMES.length;
   }
 
-  default void updateInputs(ExamplePivotIOInputs inputs) {}
+  void updateInputs(ExamplePivotIOInputs inputs);
 
   /** Profiled move to the angle goal (Motion Magic on Talon FX hardware). */
-  default void runPosition(double positionRad) {}
+  void runPosition(double positionRad);
 
   /** Stop driving the motors. The next {@link #runPosition} starts from the measured state. */
-  default void neutral() {}
+  void neutral();
 
-  default void configure(
-      double kP, double kD, double cruiseRadPerSec, double accelerationRadPerSecSq) {}
+  void configure(double kP, double kD, double cruiseRadPerSec, double accelerationRadPerSecSq);
 }

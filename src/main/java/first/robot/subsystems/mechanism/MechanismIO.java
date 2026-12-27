@@ -1,11 +1,13 @@
 package first.robot.subsystems.mechanism;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 /**
  * Hardware boundary for one elevator, pivot or roller in mechanism units. Used by the example
  * subsystems and by bench mode. {@link #hardware} picks the adapter for the profile's controller.
  */
+@GenerateBlank
 public interface MechanismIO {
   @AutoLog
   class MechanismIOInputs {
@@ -20,7 +22,7 @@ public interface MechanismIO {
     public double[] temperatureCelsius = {};
   }
 
-  default void updateInputs(MechanismIOInputs inputs) {}
+  void updateInputs(MechanismIOInputs inputs);
 
   /** Applies limits and gains. Stops the motor first. */
   default boolean configure(MechanismProfile.Limits limits, MechanismProfile.Gains gains) {
@@ -46,7 +48,7 @@ public interface MechanismIO {
     return true;
   }
 
-  default void neutral() {}
+  void neutral();
 
   /** Real IO for the profile's motor controller: Talon FX (Kraken) or SPARK (NEO, Vortex). */
   static MechanismIO hardware(MechanismProfile profile) {

@@ -129,7 +129,7 @@ public final class AutoContext {
   public boolean followDrawn(String name) {
     Path path;
     try {
-      path = new Path(autosDirectory, name);
+      path = DrawnPaths.load(autosDirectory, name);
     } catch (RuntimeException error) {
       return fail("Could not load drawn path " + name + ": " + error.getMessage());
     }

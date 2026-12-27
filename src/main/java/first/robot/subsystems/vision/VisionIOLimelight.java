@@ -7,6 +7,7 @@
 
 package first.robot.subsystems.vision;
 
+import first.robot.util.FieldFrame;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.function.Supplier;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.networktables.DoubleArrayPublisher;
 import org.wpilib.networktables.DoubleArraySubscriber;
 import org.wpilib.networktables.DoubleSubscriber;
@@ -78,8 +79,9 @@ public class VisionIOLimelight implements VisionIO {
             Rotation2d.fromDegrees(txSubscriber.get()), Rotation2d.fromDegrees(tySubscriber.get()));
 
     // Update orientation for MegaTag 2
-    orientationPublisher.accept(
-        new double[] {rotationSupplier.get().getDegrees(), 0.0, 0.0, 0.0, 0.0, 0.0});
+    // MegaTag 2 expects the heading in the blue-corner frame, half a turn from ours.
+    double blueCornerYaw = rotationSupplier.get().minus(FieldFrame.AWAY_FROM_BLUE).getDegrees();
+    orientationPublisher.accept(new double[] {blueCornerYaw, 0.0, 0.0, 0.0, 0.0, 0.0});
     NetworkTableInstance.getDefault()
         .flush(); // Increases network traffic but recommended by Limelight
 
@@ -154,13 +156,17 @@ public class VisionIOLimelight implements VisionIO {
 
   /** Parses the 3D pose from a Limelight botpose array. */
   private static Pose3d parsePose(double[] rawLLArray) {
-    return new Pose3d(
-        rawLLArray[0],
-        rawLLArray[1],
-        rawLLArray[2],
-        new Rotation3d(
-            Units.degreesToRadians(rawLLArray[3]),
-            Units.degreesToRadians(rawLLArray[4]),
-            Units.degreesToRadians(rawLLArray[5])));
+    // Limelight's "wpiblue" topics use the older blue-corner frame.
+    return FieldFrame.fromBlueCorner(
+        new Pose3d(
+            rawLLArray[0],
+            rawLLArray[1],
+            rawLLArray[2],
+            new Rotation3d(
+                UnitConversions.degreesToRadians(rawLLArray[3]),
+                UnitConversions.degreesToRadians(rawLLArray[4]),
+                UnitConversions.degreesToRadians(rawLLArray[5]))),
+        VisionConstants.aprilTagLayout.getFieldLength(),
+        VisionConstants.aprilTagLayout.getFieldWidth());
   }
 }

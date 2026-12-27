@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import first.robot.Constants.Mode;
 import first.robot.bench.MechanismBench.Action;
 import first.robot.subsystems.mechanism.MechanismIO;
+import first.robot.subsystems.mechanism.MechanismIOBlank;
 import first.robot.subsystems.mechanism.MechanismIOSim;
 import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
@@ -101,7 +102,7 @@ class MechanismBenchTest {
 
   @Test
   void constructsOnlyTheRequestedIo() {
-    MechanismIO selected = new MechanismIO() {};
+    MechanismIO selected = new MechanismIOBlank();
     assertSame(
         selected,
         MechanismBench.selectIO(
@@ -139,7 +140,7 @@ class MechanismBenchTest {
             true,
             sim.gains());
     var motor =
-        new MechanismIO() {
+        new MechanismIOBlank() {
           double volts;
 
           @Override

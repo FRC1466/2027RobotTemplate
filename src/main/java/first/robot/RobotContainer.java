@@ -5,14 +5,15 @@ import first.robot.generated.TunerConstants;
 import first.robot.subsystems.Choreographer;
 import first.robot.subsystems.Choreographer.State;
 import first.robot.subsystems.drive.Drive;
-import first.robot.subsystems.drive.GyroIO;
+import first.robot.subsystems.drive.GyroIOBlank;
 import first.robot.subsystems.drive.GyroIOPigeon2;
-import first.robot.subsystems.drive.ModuleIO;
+import first.robot.subsystems.drive.ModuleIOBlank;
 import first.robot.subsystems.drive.ModuleIOSim;
 import first.robot.subsystems.drive.ModuleIOTalonFX;
 import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.VisionConstants;
 import first.robot.subsystems.vision.VisionIO;
+import first.robot.subsystems.vision.VisionIOBlank;
 import first.robot.subsystems.vision.VisionIOPhotonVision;
 import first.robot.subsystems.vision.VisionIOPhotonVisionSim;
 import first.robot.util.FullSubsystem;
@@ -51,18 +52,18 @@ public final class RobotContainer implements RobotLoop {
                   : null;
           case SIM ->
               new Drive(
-                  new GyroIO() {},
+                  new GyroIOBlank(),
                   new ModuleIOSim(TunerConstants.FrontLeft),
                   new ModuleIOSim(TunerConstants.FrontRight),
                   new ModuleIOSim(TunerConstants.BackLeft),
                   new ModuleIOSim(TunerConstants.BackRight));
           case REPLAY ->
               new Drive(
-                  new GyroIO() {},
-                  new ModuleIO() {},
-                  new ModuleIO() {},
-                  new ModuleIO() {},
-                  new ModuleIO() {});
+                  new GyroIOBlank(),
+                  new ModuleIOBlank(),
+                  new ModuleIOBlank(),
+                  new ModuleIOBlank(),
+                  new ModuleIOBlank());
         };
     configurationAlert.set(drive == null);
     Logger.recordOutput("Drive/Configured", drive != null);
@@ -88,7 +89,7 @@ public final class RobotContainer implements RobotLoop {
           }
           case REPLAY -> {
             var replayCameras = new VisionIO[Math.max(1, VisionConstants.REAL_CAMERAS.size())];
-            Arrays.setAll(replayCameras, index -> new VisionIO() {});
+            Arrays.setAll(replayCameras, index -> new VisionIOBlank());
             yield replayCameras;
           }
         };

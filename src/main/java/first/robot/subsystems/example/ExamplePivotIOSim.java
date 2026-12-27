@@ -31,7 +31,7 @@ public class ExamplePivotIOSim implements ExamplePivotIO {
           true,
           STOW_ANGLE_RAD);
   private final PIDController feedback = new PIDController(0, 0, 0);
-  private TrapezoidProfile profile = new TrapezoidProfile(new TrapezoidProfile.Constraints(1, 1));
+  private TrapezoidProfile.Constraints constraints = new TrapezoidProfile.Constraints(1, 1);
   private TrapezoidProfile.State setpoint = new TrapezoidProfile.State();
   private boolean closedLoop = false;
   private double goalRad = STOW_ANGLE_RAD;
@@ -40,9 +40,11 @@ public class ExamplePivotIOSim implements ExamplePivotIO {
   public void updateInputs(ExamplePivotIOInputs inputs) {
     double volts = 0.0;
     if (closedLoop) {
-      var previous = setpoint;
-      setpoint = profile.calculate(DT, setpoint, new TrapezoidProfile.State(goalRad, 0));
-      double acceleration = (setpoint.velocity - previous.velocity) / DT;
+      var next =
+          TrapezoidProfile.generate(constraints, setpoint, new TrapezoidProfile.State(goalRad, 0))
+              .sampleAt(DT);
+      double acceleration = (next.velocity - setpoint.velocity) / DT;
+      setpoint = new TrapezoidProfile.State(next.position, next.velocity);
       volts =
           GRAVITY_VOLTS_HORIZONTAL * Math.cos(setpoint.position)
               + KV * setpoint.velocity
@@ -57,7 +59,7 @@ public class ExamplePivotIOSim implements ExamplePivotIO {
     inputs.velocityRadPerSec = sim.getVelocity();
     inputs.setpointRad = closedLoop ? setpoint.position : sim.getAngle();
     // The gearbox model reports total current; split it evenly between the motors.
-    double current = Math.abs(sim.getCurrentDraw()) / MOTOR_NAMES.length;
+    double current = Math.abs(sim.getMotorCurrent()) / MOTOR_NAMES.length;
     inputs.connected = new boolean[MOTOR_NAMES.length];
     inputs.appliedVolts = new double[MOTOR_NAMES.length];
     inputs.statorCurrentAmps = new double[MOTOR_NAMES.length];
@@ -89,8 +91,6 @@ public class ExamplePivotIOSim implements ExamplePivotIO {
   public void configure(
       double kP, double kD, double cruiseRadPerSec, double accelerationRadPerSecSq) {
     feedback.setPID(kP, 0, kD);
-    profile =
-        new TrapezoidProfile(
-            new TrapezoidProfile.Constraints(cruiseRadPerSec, accelerationRadPerSecSq));
+    constraints = new TrapezoidProfile.Constraints(cruiseRadPerSec, accelerationRadPerSecSq);
   }
 }

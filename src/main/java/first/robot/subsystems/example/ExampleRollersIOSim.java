@@ -18,7 +18,7 @@ public class ExampleRollersIOSim implements ExampleRollersIO {
 
   private final DCMotorSim sim =
       new DCMotorSim(
-          Models.singleJointedArmFromPhysicalConstants(GEARBOX, MOI, GEAR_RATIO), GEARBOX);
+          Models.angularPositionFromPhysicalConstants(GEARBOX, MOI, GEAR_RATIO), GEARBOX);
   private double appliedVolts = 0.0;
   private boolean pieceInRollers = false;
 

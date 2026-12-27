@@ -9,6 +9,8 @@ public final class Constants {
   // Replace the example Tuner constants with verified values before enabling hardware.
   public static final boolean ENABLE_REAL_DRIVE = false;
   public static final boolean TUNING_MODE = false;
+  // Logs channel currents. Check the module type, port, and ID in Robot.java before enabling.
+  public static final boolean LOG_POWER_DISTRIBUTION = false;
 
   public static final class CheckDeploy {
     public static void main(String... args) {

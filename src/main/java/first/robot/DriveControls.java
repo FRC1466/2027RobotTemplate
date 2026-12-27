@@ -3,6 +3,7 @@ package first.robot;
 import first.robot.subsystems.Choreographer.State;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCharacterization;
+import first.robot.util.FieldFrame;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.driverstation.Gamepad;
@@ -19,7 +20,7 @@ final class DriveControls {
   private final DriverInputsAutoLogged inputs = new DriverInputsAutoLogged();
   private boolean xLockReady;
   private boolean zeroHeadingReady;
-  private Rotation2d driverHeadingOffset = Rotation2d.ZERO;
+  private Rotation2d driverHeadingOffset = FieldFrame.AWAY_FROM_BLUE;
 
   @AutoLog
   static class DriverInputs {
@@ -90,7 +91,7 @@ final class DriveControls {
       xLockReady = false;
       zeroHeadingReady = false;
       if (state == State.AUTONOMOUS) {
-        driverHeadingOffset = Rotation2d.ZERO;
+        driverHeadingOffset = FieldFrame.AWAY_FROM_BLUE;
       }
       return;
     }

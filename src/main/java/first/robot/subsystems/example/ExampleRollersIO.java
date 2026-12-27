@@ -1,8 +1,10 @@
 package first.robot.subsystems.example;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 /** Roller hardware boundary. Velocity is roller-side, after the gear ratio. */
+@GenerateBlank
 public interface ExampleRollersIO {
   @AutoLog
   public static class ExampleRollersIOInputs {
@@ -13,9 +15,9 @@ public interface ExampleRollersIO {
     public double tempCelsius = 0.0;
   }
 
-  default void updateInputs(ExampleRollersIOInputs inputs) {}
+  void updateInputs(ExampleRollersIOInputs inputs);
 
-  default void setVoltage(double volts) {}
+  void setVoltage(double volts);
 
   /** Optional velocity control; implementations without it stop. */
   default void runVelocity(double rotationsPerSecond) {

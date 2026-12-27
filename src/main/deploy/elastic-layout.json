@@ -153,11 +153,24 @@
             "title": "Cameras",
             "x": 0.0,
             "y": 256.0,
-            "width": 512.0,
+            "width": 256.0,
             "height": 64.0,
             "type": "Text Display",
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Readiness/Cameras",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Log file",
+            "x": 256.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 64.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Readiness/Logging",
               "period": 0.1,
               "show_submit_button": false
             }
@@ -196,16 +209,16 @@
         "layouts": [],
         "containers": [
           {
-            "title": "Auto Routine",
+            "title": "Selected auto (pick it in the Driver Station)",
             "x": 0.0,
             "y": 0.0,
             "width": 768.0,
             "height": 128.0,
-            "type": "Dropdown Chooser",
+            "type": "Text Display",
             "properties": {
-              "topic": "/Auto Routine",
-              "period": 0.06,
-              "sort_options": false
+              "topic": "/AdvantageKit/RealOutputs/Readiness/AutoSelection",
+              "period": 0.1,
+              "show_submit_button": false
             }
           },
           {
@@ -340,7 +353,7 @@
             "height": 128.0,
             "type": "ComboBox Chooser",
             "properties": {
-              "topic": "/Bench/Test",
+              "topic": "/Tunables/Bench/Test",
               "period": 0.06,
               "sort_options": false
             }
@@ -353,7 +366,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Volts",
+              "topic": "/Tunables/Bench/Volts",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -366,7 +379,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/RampVoltsPerSecond",
+              "topic": "/Tunables/Bench/RampVoltsPerSecond",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -379,7 +392,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Setpoint",
+              "topic": "/Tunables/Bench/Setpoint",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -392,7 +405,7 @@
             "height": 64.0,
             "type": "Toggle Button",
             "properties": {
-              "topic": "/Bench/Buttons/SetReference",
+              "topic": "/Tunables/Bench/Buttons/SetReference",
               "period": 0.06
             }
           },
@@ -404,7 +417,7 @@
             "height": 64.0,
             "type": "Toggle Button",
             "properties": {
-              "topic": "/Bench/Buttons/Home",
+              "topic": "/Tunables/Bench/Buttons/Home",
               "period": 0.06
             }
           },
@@ -491,7 +504,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kP",
+              "topic": "/Tunables/Bench/Gains/kP",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -504,7 +517,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kI",
+              "topic": "/Tunables/Bench/Gains/kI",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -517,7 +530,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kD",
+              "topic": "/Tunables/Bench/Gains/kD",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -530,7 +543,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kS",
+              "topic": "/Tunables/Bench/Gains/kS",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -543,7 +556,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kV",
+              "topic": "/Tunables/Bench/Gains/kV",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -556,7 +569,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kA",
+              "topic": "/Tunables/Bench/Gains/kA",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -569,7 +582,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Gains/kG",
+              "topic": "/Tunables/Bench/Gains/kG",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -582,7 +595,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Lower",
+              "topic": "/Tunables/Bench/Limits/Lower",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -595,7 +608,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Upper",
+              "topic": "/Tunables/Bench/Limits/Upper",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -608,7 +621,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Speed",
+              "topic": "/Tunables/Bench/Limits/Speed",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -621,7 +634,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Acceleration",
+              "topic": "/Tunables/Bench/Limits/Acceleration",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -634,7 +647,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Volts",
+              "topic": "/Tunables/Bench/Limits/Volts",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -647,7 +660,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Amps",
+              "topic": "/Tunables/Bench/Limits/Amps",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -660,7 +673,7 @@
             "height": 64.0,
             "type": "Text Display",
             "properties": {
-              "topic": "/Bench/Limits/Seconds",
+              "topic": "/Tunables/Bench/Limits/Seconds",
               "period": 0.1,
               "show_submit_button": true
             }
@@ -699,7 +712,7 @@
             "height": 64.0,
             "type": "Toggle Button",
             "properties": {
-              "topic": "/Bench/Buttons/UseFittedGains",
+              "topic": "/Tunables/Bench/Buttons/UseFittedGains",
               "period": 0.06
             }
           },
@@ -711,7 +724,7 @@
             "height": 64.0,
             "type": "Toggle Button",
             "properties": {
-              "topic": "/Bench/Buttons/ClearRuns",
+              "topic": "/Tunables/Bench/Buttons/ClearRuns",
               "period": 0.06
             }
           },

@@ -28,8 +28,8 @@ public final class Bench {
   public static final MechanismProfile REAL_PROFILE = null;
 
   /**
-   * In simulation, this environment variable selects the axis without editing code, as {@code
-   * tools/sim/watch.ps1 -Bench PIVOT} does. {@link #AXIS} wins when both are set.
+   * In simulation and replay, this environment variable selects the axis without editing code, as
+   * {@code tools/sim/watch.ps1 -Bench PIVOT} does. {@link #AXIS} wins when both are set.
    */
   static final String SIM_AXIS_VARIABLE = "FRC_BENCH";
 
@@ -38,7 +38,7 @@ public final class Bench {
   /** The selected axis, or null for the full robot. */
   public static Axis axis() {
     if (AXIS != null) return AXIS;
-    if (Constants.currentMode != Constants.Mode.SIM) return null;
+    if (Constants.currentMode == Constants.Mode.REAL) return null;
     String value = System.getenv(SIM_AXIS_VARIABLE);
     if (value == null || value.isBlank()) return null;
     try {
