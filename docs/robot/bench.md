@@ -9,13 +9,13 @@ Bench mode boots a single elevator, pivot, or roller and nothing else. No drivet
 | Selection and real profile | [`bench/Bench.java`](../../src/main/java/first/robot/bench/Bench.java): `AXIS` and `REAL_PROFILE` |
 | Bench logic, dashboard inputs, characterization | [`first.robot.bench`](../../src/main/java/first/robot/bench) |
 | Motor IO shared with robot subsystems | [`first.robot.subsystems.mechanism`](../../src/main/java/first/robot/subsystems/mechanism): `MechanismProfile`, `MechanismIO`, `MechanismIOTalonFX`, `MechanismIOSpark`, `MechanismIOSim` |
-| Hooks into the robot | `Robot.java` (one `Bench` line picks bench or `RobotContainer`) and `Constants.CheckDeploy` (one line) |
+| Hooks into the robot | `Robot.java` (`benchRobot` runs instead of the full robot when it is not null) and `Constants.CheckDeploy` (one line) |
 | Dashboard | Bench and Bench Gains tabs in [elastic-layout.json](../../src/main/deploy/elastic-layout.json), topics under `/Tunables/Bench/` |
 | Tests | [`src/test/java/first/robot/bench`](../../src/test/java/first/robot/bench) |
 
-**Remove bench mode:** delete `first.robot.bench` and its tests, the `Bench` lines in `Robot.java` (keep `new RobotContainer()`) and `Constants.CheckDeploy`, and the Bench tab. The `subsystems/mechanism` package stays because the example subsystems use it.
+**Remove bench mode:** delete `first.robot.bench` and its tests, the `Bench` and `benchRobot` lines in `Robot.java` (keep `Drive.create()`) and `Constants.CheckDeploy`, and the Bench tab. The `subsystems/mechanism` package stays because the example subsystems use it.
 
-**Add it back:** restore the package, then make `Robot` construct `Bench.selected() ? Bench.start() : new RobotContainer()` and have `CheckDeploy` return early when `Bench.checkDeploy()` is true.
+**Add it back:** restore the package, then make `Robot` set `benchRobot` to `Bench.start(this)` when `Bench.selected()`, skip `Drive.create()`, and run `benchRobot` in `robotPeriodic`, and have `CheckDeploy` return early when `Bench.checkDeploy()` is true.
 
 ## Select a mechanism
 

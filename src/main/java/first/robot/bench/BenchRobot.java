@@ -1,7 +1,6 @@
 package first.robot.bench;
 
 import first.robot.Constants;
-import first.robot.RobotLoop;
 import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import org.littletonrobotics.junction.Logger;
@@ -9,7 +8,7 @@ import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
 /** The robot loop in bench mode. Only the selected mechanism is constructed. */
-final class BenchRobot implements RobotLoop {
+public final class BenchRobot {
   private static final String READINESS = "Readiness/";
   private static final String[] UNAVAILABLE = {
     "Drive", "Gyro", "FrontLeft", "FrontRight", "BackLeft", "BackRight", "Cameras"
@@ -32,10 +31,9 @@ final class BenchRobot implements RobotLoop {
     }
     bench = created;
     error = problem;
-    Logger.recordOutput("Drive/Configured", false);
   }
 
-  @Override
+  /** Read inputs, before commands run. */
   public void periodic() {
     if (bench != null) bench.periodic();
     // Keep the Readiness tab meaningful in bench mode.
@@ -49,7 +47,7 @@ final class BenchRobot implements RobotLoop {
     Logger.recordOutput(READINESS + "Summary", bench == null ? error : bench.status());
   }
 
-  @Override
+  /** Apply outputs, after commands run. */
   public void periodicAfterScheduler() {
     if (bench != null) bench.periodicAfterScheduler();
   }

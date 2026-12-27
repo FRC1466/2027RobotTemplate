@@ -44,6 +44,6 @@ public final class Autos {
    * }</pre>
    */
   static void registerEvents() {
-    // No mechanisms yet. Pass them in from RobotContainer and register their events here.
+    // No mechanisms yet. Pass them in from Robot and register their events here.
   }
 }

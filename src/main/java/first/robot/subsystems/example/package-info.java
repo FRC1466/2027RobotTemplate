@@ -1,7 +1,7 @@
 /**
  * Starter pattern for a closed-loop position mechanism, shown as a two-motor pivot. Copy the
  * package, rename it for the real mechanism, and replace the constants with CAD or measured values.
- * {@code RobotContainer} does not construct it, so it does not run until a robot adds it.
+ * {@code Robot} does not construct it, so it does not run until a robot adds it.
  *
  * <ul>
  *   <li>{@link first.robot.subsystems.example.ExamplePivotIO} is the hardware boundary. Inputs are

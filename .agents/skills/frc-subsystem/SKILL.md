@@ -15,7 +15,7 @@ Read the [current robot context](../../../docs/robot/context.md), [team standard
 
 ## Follow a loop through this template
 
-1. Wire the selected real, sim and replay implementations in `RobotContainer`. Register each `FullSubsystem` once. Replay must work without creating devices. A zero from absent IO cannot establish readiness.
+1. Wire the selected real, sim and replay implementations in `Robot`, which owns the subsystems (there is no `RobotContainer`). Register each `FullSubsystem` once. Replay must work without creating devices. A zero from absent IO cannot establish readiness.
 2. In `periodic()`, update inputs and call `Logger.processInputs()` before decisions. Account for which output produced this sample. Use mechanism units across IO, convert once, and log external choices including tuning changes. Model only the physics needed for the question using the [simulation guide](../frc-verify/references/simulation.md).
 3. Route driver and auto requests through the current ownership boundary. Decide whether the goal persists or clears on owner change. Trace release, interruption, sensor loss, disable and re-enable. Check measured readiness for the **requested** goal, including valid reference and connectivity. A previous goal can still be reported ready during a new request.
 4. Apply normal outputs in `periodicAfterScheduler()` after `Choreographer` interlocks. Define stop or hold and a visible reason on rejection, timeout or failed prerequisite. Avoid a second writer from dashboard or manual code. Log goal, reference, applied command, measured response and important transition reasons. Update visualization where useful.

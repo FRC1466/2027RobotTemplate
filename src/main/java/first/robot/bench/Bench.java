@@ -1,7 +1,6 @@
 package first.robot.bench;
 
 import first.robot.Constants;
-import first.robot.RobotLoop;
 import first.robot.subsystems.mechanism.MechanismProfile;
 import first.robot.subsystems.mechanism.MechanismProfile.Axis;
 import java.util.Locale;
@@ -60,7 +59,7 @@ public final class Bench {
    * Starts bench mode for the selected axis. The Driver Station can only enable a listed OpMode, so
    * this lists one. {@link MechanismBench} does the work whenever Utility is enabled.
    */
-  public static RobotLoop start(LoggedOpModeRobot robot) {
+  public static BenchRobot start(LoggedOpModeRobot robot) {
     robot.addOpMode(RobotMode.UTILITY, "Bench " + axis(), () -> new OpMode() {});
     return new BenchRobot(axis(), REAL_PROFILE, Constants.currentMode);
   }

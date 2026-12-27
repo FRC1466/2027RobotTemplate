@@ -9,10 +9,13 @@ package first.robot.subsystems.vision;
 
 import static first.robot.subsystems.vision.VisionConstants.*;
 
+import first.robot.Constants;
 import first.robot.subsystems.vision.VisionIO.PoseObservationType;
 import first.robot.util.FieldFrame;
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
@@ -29,6 +32,27 @@ public class Vision {
   private final VisionIO[] io;
   private final VisionIOInputsAutoLogged[] inputs;
   private final Alert[] disconnectedAlerts;
+
+  /** The cameras for the current mode. Simulated cameras look from {@code simPose}. */
+  public static Vision create(VisionConsumer consumer, Supplier<Pose2d> simPose) {
+    VisionIO[] cameras =
+        switch (Constants.currentMode) {
+          case REAL ->
+              REAL_CAMERAS.stream()
+                  .map(camera -> new VisionIOPhotonVision(camera.name(), camera.robotToCamera()))
+                  .toArray(VisionIO[]::new);
+          case SIM ->
+              new VisionIO[] {
+                new VisionIOPhotonVisionSim(SIM_CAMERA.name(), SIM_CAMERA.robotToCamera(), simPose)
+              };
+          case REPLAY -> {
+            var replayCameras = new VisionIO[Math.max(1, REAL_CAMERAS.size())];
+            Arrays.setAll(replayCameras, index -> new VisionIOBlank());
+            yield replayCameras;
+          }
+        };
+    return new Vision(consumer, cameras);
+  }
 
   public Vision(VisionConsumer consumer, VisionIO... io) {
     this.consumer = consumer;

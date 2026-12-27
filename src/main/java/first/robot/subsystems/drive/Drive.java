@@ -78,6 +78,35 @@ public class Drive extends FullSubsystem {
           ? new SwerveDriveOdometry(kinematics, rawGyroRotation, lastModulePositions, START_POSE)
           : null;
 
+  /** The drive for the current mode. Null on a real robot until {@code ENABLE_REAL_DRIVE} is on. */
+  public static Drive create() {
+    return switch (Constants.currentMode) {
+      case REAL ->
+          Constants.ENABLE_REAL_DRIVE
+              ? new Drive(
+                  new GyroIOPigeon2(),
+                  new ModuleIOTalonFX(TunerConstants.FrontLeft),
+                  new ModuleIOTalonFX(TunerConstants.FrontRight),
+                  new ModuleIOTalonFX(TunerConstants.BackLeft),
+                  new ModuleIOTalonFX(TunerConstants.BackRight))
+              : null;
+      case SIM ->
+          new Drive(
+              new GyroIOBlank(),
+              new ModuleIOSim(TunerConstants.FrontLeft),
+              new ModuleIOSim(TunerConstants.FrontRight),
+              new ModuleIOSim(TunerConstants.BackLeft),
+              new ModuleIOSim(TunerConstants.BackRight));
+      case REPLAY ->
+          new Drive(
+              new GyroIOBlank(),
+              new ModuleIOBlank(),
+              new ModuleIOBlank(),
+              new ModuleIOBlank(),
+              new ModuleIOBlank());
+    };
+  }
+
   public Drive(
       GyroIO gyroIO,
       ModuleIO flModuleIO,

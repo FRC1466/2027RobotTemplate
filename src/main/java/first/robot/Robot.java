@@ -5,12 +5,21 @@ package first.robot;
 
 import com.ctre.phoenix6.SignalLogger;
 import com.revrobotics.util.StatusLogger;
+import first.robot.auto.AutoRoutines;
 import first.robot.bench.Bench;
+import first.robot.bench.BenchRobot;
+import first.robot.subsystems.Choreographer;
+import first.robot.subsystems.Choreographer.State;
+import first.robot.subsystems.drive.Drive;
+import first.robot.subsystems.drive.DriveCharacterization;
+import first.robot.subsystems.vision.Vision;
+import first.robot.util.FullSubsystem;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Properties;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedOpModeRobot;
@@ -20,16 +29,44 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.hardware.power.PowerDistribution;
 import org.wpilib.hardware.power.PowerDistribution.ModuleType;
 import org.wpilib.net.WebServer;
 import org.wpilib.system.Filesystem;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
 
+/**
+ * Owns the subsystems and runs them around the command scheduler. OpModes take this class in their
+ * constructor and use its public fields.
+ *
+ * <p>Every field from {@link #drive} down is null when there is no drive: in bench mode, and on a
+ * real robot until {@code Constants.ENABLE_REAL_DRIVE} is on. No OpMode here is listed then.
+ */
 public class Robot extends LoggedOpModeRobot {
   /** Staging folder for Phoenix and REV logs while AdvantageKit copies them into its own log. */
   private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
 
-  private final RobotLoop robotLoop;
+  public final Drive drive;
+  public final DriveControls controls;
+  public final Vision vision;
+  public final AutoRoutines autos;
+  public final Choreographer choreographer;
+  public final DriveCharacterization characterization;
+
+  /** Every subsystem {@link #robotPeriodic} runs. Add new ones here. */
+  private final List<FullSubsystem> subsystems;
+
+  /** Runs in place of everything above in bench mode. Null for the full robot. */
+  private final BenchRobot benchRobot;
+
+  private final RobotReadiness readiness = new RobotReadiness();
+  private final Alert configurationAlert =
+      new Alert(
+          "SwerveConfig",
+          "Swerve hardware disabled. Verify the Tuner constants before enabling.",
+          Level.HIGH);
   private final RobotDiagnostics diagnostics;
   private final Scheduler scheduler = Scheduler.getDefault();
 
@@ -81,7 +118,33 @@ public class Robot extends LoggedOpModeRobot {
       WebServer.start(5800, Filesystem.getDeployDirectory().getPath());
     }
     diagnostics = new RobotDiagnostics(logFile);
-    robotLoop = bench ? Bench.start(this) : new RobotContainer(this);
+
+    drive = bench ? null : Drive.create();
+    boolean hasDrive = drive != null;
+    controls = hasDrive ? new DriveControls(drive) : null;
+    vision = hasDrive ? Vision.create(drive::addVisionMeasurement, drive::getSimPose) : null;
+    autos = hasDrive ? new AutoRoutines(drive) : null;
+    choreographer = hasDrive ? new Choreographer(drive) : null;
+    characterization = hasDrive ? new DriveCharacterization(drive) : null;
+    subsystems = hasDrive ? List.of(drive) : List.of();
+    configurationAlert.set(!bench && !hasDrive);
+    Logger.recordOutput("Drive/Configured", hasDrive);
+
+    if (hasDrive) {
+      // LoggedOpModeRobot already listed every @Teleop, @Autonomous and @Utility class. Auto
+      // routines include drawn path files, so they are added here instead of annotated.
+      for (var routine : autos.routines()) {
+        addOpMode(
+            RobotMode.AUTONOMOUS,
+            routine.name(),
+            AutoRoutines.group(routine),
+            () -> autos.opMode(routine));
+      }
+    } else {
+      // The annotated OpModes need a drive.
+      clearOpModes();
+    }
+    benchRobot = bench ? Bench.start(this) : null;
     publishOpModes();
   }
 
@@ -103,12 +166,46 @@ public class Robot extends LoggedOpModeRobot {
   @Override
   public void robotPeriodic() {
     diagnostics.beginLoop();
-    robotLoop.periodic();
+    if (benchRobot != null) {
+      benchRobot.periodic();
+    } else {
+      readInputsAndCoordinate();
+    }
     diagnostics.recordPhase("InputsAndCoordination");
     scheduler.run();
     diagnostics.recordPhase("Commands");
-    robotLoop.periodicAfterScheduler();
+    if (benchRobot != null) {
+      benchRobot.periodicAfterScheduler();
+    } else {
+      applyOutputs();
+    }
     diagnostics.recordPhase("Outputs");
     diagnostics.periodic(scheduler);
+  }
+
+  private void readInputsAndCoordinate() {
+    subsystems.forEach(FullSubsystem::periodic);
+    if (drive != null) {
+      vision.periodic();
+      controls.updateInputs();
+      State state =
+          choreographer.periodic(
+              autos.updateInputs(),
+              controls.teleopEnabled(),
+              controls.testEnabled(),
+              controls.connected());
+      autos.periodic();
+      if (state == State.AUTONOMOUS) {
+        controls.resetHeading();
+      }
+    }
+    readiness.update(drive, controls, vision, autos);
+  }
+
+  private void applyOutputs() {
+    if (choreographer != null) {
+      choreographer.enforceOutputInterlocks();
+    }
+    subsystems.forEach(FullSubsystem::periodicAfterScheduler);
   }
 }

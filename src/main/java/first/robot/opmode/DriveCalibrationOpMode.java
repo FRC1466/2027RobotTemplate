@@ -1,11 +1,14 @@
 package first.robot.opmode;
 
 import first.robot.DriveControls;
+import first.robot.Robot;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCharacterization;
 import org.wpilib.command3.Command;
+import org.wpilib.opmode.Utility;
 
 /** Utility OpMode for the held-button swerve tests. See Swerve characterization in the README. */
+@Utility(name = DriveCalibrationOpMode.NAME)
 public final class DriveCalibrationOpMode extends CommandOpMode {
   public static final String NAME = "Drive Calibration";
 
@@ -13,11 +16,10 @@ public final class DriveCalibrationOpMode extends CommandOpMode {
   private final DriveControls controls;
   private final DriveCharacterization characterization;
 
-  public DriveCalibrationOpMode(
-      Drive drive, DriveControls controls, DriveCharacterization characterization) {
-    this.drive = drive;
-    this.controls = controls;
-    this.characterization = characterization;
+  public DriveCalibrationOpMode(Robot robot) {
+    drive = robot.drive;
+    controls = robot.controls;
+    characterization = robot.characterization;
   }
 
   @Override
