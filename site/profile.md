@@ -7,11 +7,11 @@ A profile is one `MechanismProfile` that describes your mechanism. The fields go
 | `axis` | `Axis.ELEVATOR`, `Axis.PIVOT`, or `Axis.ROLLER` |
 | `wiring` | Motors, IDs, and gearing. See [Wiring](#wiring). |
 | `limits` | The most it's ever allowed to do. See [Limits](#limits). |
-| `reference` | The known position used by **Home** and **Set reference here**. Use 0 for a roller. |
+| `reference` | The known position used by **Auto home** and **Set reference here**. Use 0 for a roller. |
 | `stoppingMargin` | How far before each end a run stops. Use 0 for a roller. |
 | `neutralIsSafe` | `true` only if it's safe when the motor switches off. It won't deploy otherwise. |
 | `gains` | Starting gains, or `null` to start from zero. |
-| `homing` | `new MechanismProfile.Homing(volts)`, with the sign pointing toward the hard stop. Leave it out if you don't use Home. |
+| `homing` | `new MechanismProfile.Homing(volts)`, with the sign pointing toward the hard stop. Leave it out if you don't use Auto home. |
 
 ## Units
 
@@ -50,7 +50,7 @@ It's usually the sprocket's pitch circumference: tooth count × chain pitch. A c
 
 | Field | What it means |
 | --- | --- |
-| `lower`, `upper` | Ends of travel. Use 0 and 0 for a roller. |
+| `lower`, `upper` | The hard stops at each end of travel. **Set lower stop** and **Set upper stop** use these. Use 0 and 0 for a roller. |
 | `speed` | A run stops if it goes faster than this. Setpoint moves use up to 90% of it. |
 | `acceleration` | How hard Setpoint moves speed up and slow down |
 | `volts` | Most voltage allowed, up to 12 |

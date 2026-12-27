@@ -8,7 +8,7 @@ This is a working simulation. Follow the steps under it or try your own values. 
 
 - [Start in the simulator](./start)
 - [The Elastic dashboard](./dashboard)
-- [Home and Set reference](./position)
+- [Set the position](./position)
 - Steps for each mechanism: [elevator](./elevator), [pivot](./pivot), [roller](./roller)
 - [Set up real hardware](./hardware)
 - [Characterize and tune](./tune)

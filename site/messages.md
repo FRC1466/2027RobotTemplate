@@ -6,7 +6,7 @@ Find the message from **Next run**, **Run status**, or **Settings status**.
 
 | Message | Do this |
 | --- | --- |
-| Set the position reference or press Home first | [Home it or set the reference](./position). |
+| Set the position reference or press Auto home first | [Home it or set the reference](./position). |
 | Use Utility mode | Pick **Utility** and the **Bench** OpMode, then enable. |
 | Gamepad disconnected | Plug it in and put it in slot 0. |
 | Device fault or stale feedback | Check power and CAN wiring. Then check the CAN IDs and bus name in the profile. |
@@ -37,10 +37,13 @@ Find the message from **Next run**, **Run status**, or **Settings status**.
 | Message | Do this |
 | --- | --- |
 | Limit changes apply when disabled | Disable the robot. |
+| Wrong gear ratio | The travel between the [hard stops](./position) doesn't match the profile. Try the ratio it suggests. |
+| Wrong direction | Flip `clockwisePositive` in the profile. |
+| Position has not changed since the other stop | Move it to the other stop before you press the button. |
 | Limits must stay inside the verified profile | The dashboard can't loosen limits. Change them in the profile. |
 | Disable before setting the reference | Disable, then press it again. |
 | Reference rejected | The motor must be connected, healthy, and not moving. |
-| Home needs MechanismProfile.Homing in the profile | Add `new MechanismProfile.Homing(volts)` to the profile, or use **Set reference here**. |
+| Auto home needs MechanismProfile.Homing in the profile | Add `new MechanismProfile.Homing(volts)` to the profile, or use **Set reference here**. |
 | A roller has no position reference | That's normal. Rollers don't need one. |
 | No fitted gains yet | Finish all [four runs](./tune), then disable. |
 
@@ -50,5 +53,5 @@ Find the message from **Next run**, **Run status**, or **Settings status**.
 | --- | --- |
 | Goes the wrong way | Change `clockwisePositive` in the [wiring](./profile#wiring) |
 | Two motors fight each other | Change `followerOpposed` |
-| Moves too far or not far enough | Wrong gear ratio or `unitsPerMechanismRotation` |
+| Moves too far or not far enough | [Check the ratio with both hard stops](./position), then `unitsPerMechanismRotation` |
 | Only the full robot starts | `AXIS` is `null`, or you started a different **Sim:** task |

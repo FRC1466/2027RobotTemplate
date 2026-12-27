@@ -35,7 +35,7 @@ class MechanismBenchTest {
   private static BenchDashboard.State state(
       Action test, double volts, double rampRate, double setpoint, Limits limits, Gains gains) {
     return new BenchDashboard.State(
-        test, volts, rampRate, setpoint, limits, gains, false, false, false, false);
+        test, volts, rampRate, setpoint, limits, gains, false, false, false, false, false, false);
   }
 
   private static BenchDashboard.State pressed(
@@ -54,7 +54,25 @@ class MechanismBenchTest {
         setReference,
         home,
         clearRuns,
-        useFittedGains);
+        useFittedGains,
+        false,
+        false);
+  }
+
+  private static BenchDashboard.State atStop(BenchDashboard.State s, boolean upper) {
+    return new BenchDashboard.State(
+        s.test(),
+        s.volts(),
+        s.rampRate(),
+        s.setpoint(),
+        s.limits(),
+        s.gains(),
+        false,
+        false,
+        false,
+        false,
+        !upper,
+        upper);
   }
 
   private static BenchDashboard.State with(BenchDashboard.State s, Action test, double volts) {
@@ -334,6 +352,103 @@ class MechanismBenchTest {
     assertEquals(fitted, rig.bench.gains());
     rig.hold(tuned, 3);
     assertEquals(1.0, rig.inputs.position, 0.02, rig.bench.status());
+  }
+
+  /** A 60:1 pivot moved by hand. {@code inputs.position} is what the encoder reports. */
+  private static final class HandMoved {
+    final MechanismIO.MechanismIOInputs inputs = new MechanismIO.MechanismIOInputs();
+    final MechanismBench.OperatorInputs operator = new MechanismBench.OperatorInputs();
+    final BenchDashboard.State idle;
+    final MechanismBench bench;
+    double now;
+
+    HandMoved() {
+      var sim = MechanismProfile.simulation(Axis.PIVOT);
+      var wiring = new MechanismProfile.Wiring("canivore", 20, false, -1, false, 60, 2 * Math.PI);
+      var profile =
+          new MechanismProfile(
+              Axis.PIVOT, wiring, sim.limits(), -1.2, sim.stoppingMargin(), true, sim.gains());
+      idle = state(Action.JOG, 1, 1, 0, profile.limits(), profile.gains());
+      inputs.connected = new boolean[] {true};
+      inputs.faults = new int[1];
+      inputs.volts = new double[1];
+      inputs.currentAmps = new double[1];
+      bench =
+          bench(
+              profile,
+              new MechanismIO() {
+                @Override
+                public void updateInputs(MechanismIOInputs ignored) {}
+
+                @Override
+                public boolean reference(double position) {
+                  inputs.position = position;
+                  return true;
+                }
+
+                @Override
+                public void neutral() {}
+              });
+      loop(idle);
+    }
+
+    void loop(BenchDashboard.State s) {
+      bench.update(operator, inputs, s, now);
+      now += 0.02;
+    }
+
+    /** Presses the stop button after the encoder moved by {@code change}. */
+    void stop(boolean upper, double change) {
+      inputs.position += change;
+      loop(atStop(idle, upper));
+    }
+  }
+
+  @Test
+  void bothHardStopsCheckTheGearRatio() {
+    var good = new HandMoved();
+    good.stop(false, 0.7);
+    assertTrue(good.bench.referenced());
+    assertEquals(-1.2, good.inputs.position);
+    good.stop(true, 0);
+    assertTrue(good.bench.settingsStatus().startsWith("Position has not changed"));
+    assertTrue(good.bench.referenced(), "the first stop still counts");
+    good.stop(true, 2.59);
+    assertTrue(good.bench.referenced(), good.bench.settingsStatus());
+    assertEquals(1.4, good.inputs.position);
+    good.stop(false, -2.6);
+    assertTrue(good.bench.settingsStatus().startsWith("Gear ratio OK"));
+
+    // Really 48:1, so the encoder reports 48/60 of the 2.6 rad travel.
+    closeBenches();
+    var wrong = new HandMoved();
+    wrong.stop(true, 0);
+    assertEquals(1.4, wrong.inputs.position, "either stop can go first");
+    wrong.stop(false, -2.6 * 48 / 60);
+    assertFalse(wrong.bench.referenced());
+    assertTrue(
+        wrong.bench.settingsStatus().endsWith("Try 48.00 instead of 60.00"),
+        wrong.bench.settingsStatus());
+
+    closeBenches();
+    var backward = new HandMoved();
+    backward.stop(false, 0);
+    backward.stop(true, -2.6);
+    assertFalse(backward.bench.referenced());
+    assertTrue(backward.bench.settingsStatus().startsWith("Wrong direction"));
+  }
+
+  @Test
+  void hardStopsAreRefusedWhileEnabledAndMoving() {
+    var rig = new HandMoved();
+    rig.inputs.velocity = 1;
+    rig.stop(false, 0);
+    assertFalse(rig.bench.referenced());
+    rig.inputs.velocity = 0;
+    rig.operator.enabled = true;
+    rig.stop(false, 0);
+    assertFalse(rig.bench.referenced());
+    assertEquals("Disable before setting the reference", rig.bench.settingsStatus());
   }
 
   @Test

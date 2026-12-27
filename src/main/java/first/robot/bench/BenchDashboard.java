@@ -17,8 +17,8 @@ import org.wpilib.tunable.Tunables;
  *   <li>{@code Volts}, {@code RampVoltsPerSecond}, {@code Setpoint}: test parameters.
  *   <li>{@code Limits/*}: session limits inside the verified profile.
  *   <li>{@code Gains/*}: kP, kI, kD, kS, kV, kA, kG in mechanism units.
- *   <li>{@code Buttons/*}: SetReference, Home, ClearRuns, UseFittedGains. The robot clears each one
- *       after handling it.
+ *   <li>{@code Buttons/*}: SetReference, SetLowerStop, SetUpperStop, Home, ClearRuns,
+ *       UseFittedGains. The robot clears each one after handling it.
  * </ul>
  */
 final class BenchDashboard {
@@ -33,7 +33,9 @@ final class BenchDashboard {
       boolean setReference,
       boolean home,
       boolean clearRuns,
-      boolean useFittedGains) {}
+      boolean useFittedGains,
+      boolean setLowerStop,
+      boolean setUpperStop) {}
 
   private static final String ROOT = "Bench/";
   private final boolean bounded;
@@ -44,6 +46,8 @@ final class BenchDashboard {
   private final TunableDouble[] limits;
   private final TunableDouble[] gains;
   private final TunableBoolean setReference = button("SetReference");
+  private final TunableBoolean setLowerStop = button("SetLowerStop");
+  private final TunableBoolean setUpperStop = button("SetUpperStop");
   private final TunableBoolean home = button("Home");
   private final TunableBoolean clearRuns = button("ClearRuns");
   private final TunableBoolean useFittedGains = button("UseFittedGains");
@@ -98,12 +102,16 @@ final class BenchDashboard {
         setReference.get(),
         home.get(),
         clearRuns.get(),
-        useFittedGains.get());
+        useFittedGains.get(),
+        setLowerStop.get(),
+        setUpperStop.get());
   }
 
   /** Clears the buttons that were handled this loop. */
   void release(State state) {
     if (state.setReference()) setReference.set(false);
+    if (state.setLowerStop()) setLowerStop.set(false);
+    if (state.setUpperStop()) setUpperStop.set(false);
     if (state.home()) home.set(false);
     if (state.clearRuns()) clearRuns.set(false);
     if (state.useFittedGains()) useFittedGains.set(false);

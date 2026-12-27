@@ -11,7 +11,7 @@ const PROFILES = {
     gains: { kP: 2.4, kI: 0, kD: 0.2, kS: 0.2, kV: 1, kA: 0.15, kG: 0.7 },
   },
   PIVOT: {
-    units: 'rad', bounded: true, reference: -1.2, margin: 0.05, homing: -1,
+    units: 'rad', bounded: true, ratio: 60, reference: -1.2, margin: 0.05, homing: -1,
     limits: { lower: -1.2, upper: 1.4, speed: 3, accel: 6, volts: 6, amps: 40, seconds: 6 },
     gains: { kP: 2.4, kI: 0, kD: 0.2, kS: 0.2, kV: 1, kA: 0.15, kG: 0.6 },
   },
@@ -32,7 +32,7 @@ const G = ['kP', 'kI', 'kD', 'kS', 'kV', 'kA', 'kG']
 const L = { Lower: 'lower', Upper: 'upper', Speed: 'speed', Acceleration: 'accel', Volts: 'volts', Amps: 'amps', Seconds: 'seconds' }
 
 export class BenchSim {
-  constructor(axis, { profile, zeroGains = false, startAt } = {}) {
+  constructor(axis, { profile, zeroGains = false, startAt, realRatio } = {}) {
     this.axis = axis
     this.profile = { ...PROFILES[axis], ...profile }
     const p = this.profile
@@ -48,6 +48,8 @@ export class BenchSim {
     this.x = startAt ?? p.reference // where it really is; `position` is what the encoder says
     this.v = 0
     this.volts = 0
+    // A profile with the wrong gear ratio makes the encoder read every distance by this factor.
+    this.scale = realRatio ? realRatio / p.ratio : 1
     this.offset = p.bounded ? this.x : 0
     this.enabled = false
     this.bumper = false
@@ -64,7 +66,10 @@ export class BenchSim {
     this.neutral()
   }
 
-  get position() { return this.x - this.offset }
+  get position() { return (this.x - this.offset) * this.scale }
+
+  /** Declares that the mechanism is at `position` right now. */
+  reference(position) { this.offset = this.x - position / this.scale }
   get closedLoop() { return this.motor?.setpoint !== undefined }
 
   neutral() { this.motor = null; this.ref = null; this.integral = 0 }
@@ -126,20 +131,23 @@ export class BenchSim {
     const p = this.profile
     if (name === 'Home') {
       if (p.homing == null) {
-        this.settings = 'Home needs MechanismProfile.Homing in the profile, at the reference hard stop'
+        this.settings = 'Auto home needs MechanismProfile.Homing in the profile, at the reference hard stop'
         return
       }
       this.homeArmed = !this.homeArmed
       this.settings = this.homeArmed
-        ? 'Home armed: enable Utility and hold the left bumper'
-        : 'Home cancelled; the next hold runs the selected test'
+        ? 'Auto home armed: enable Utility and hold the left bumper'
+        : 'Auto home cancelled; the next hold runs the selected test'
     } else if (name === 'SetReference') {
       if (this.enabled) { this.settings = 'Disable before setting the reference'; return }
       if (!p.bounded) { this.settings = 'A roller has no position reference'; return }
-      this.offset = this.x - p.reference
+      this.reference(p.reference)
       this.referenced = true
+      this.rememberStop(p.reference)
       this.settings = `Reference set: position is now ${java(p.reference)} ${p.units}`
-    } else if (name === 'UseFittedGains') {
+    } else if (name === 'SetLowerStop') this.setStop(p.limits.lower)
+    else if (name === 'SetUpperStop') this.setStop(p.limits.upper)
+    else if (name === 'UseFittedGains') {
       if (!this.fit.gains) { this.settings = `No fitted gains yet: ${this.fit.summary}`; return }
       for (const k of G) this.field[`Gains/${k}`] = this.fit.gains[k]
       this.applyGains()
@@ -147,6 +155,41 @@ export class BenchSim {
       this.clearRuns()
       this.settings = 'Characterization runs cleared'
     }
+  }
+
+  setStop(stop) {
+    const p = this.profile
+    if (this.enabled) { this.settings = 'Disable before setting the reference'; return }
+    if (!p.bounded) { this.settings = 'A roller has no position reference'; return }
+    const from = this.knownStop
+    const check = this.referenced && from != null && from !== stop
+    let ok = `Reference set: position is now ${java(stop)} ${p.units}`
+    if (check) {
+      const scale = (this.position - from) / (stop - from)
+      const travel = `${Math.abs(this.position - from).toFixed(3)} of ${Math.abs(stop - from).toFixed(3)} ${p.units} travel`
+      if (Math.abs(scale) < 0.02) {
+        this.settings = 'Position has not changed since the other stop. Move to this stop first'
+        return
+      }
+      if (Math.abs(scale - 1) > 0.02) {
+        this.referenced = false
+        this.settings = scale < 0
+          ? 'Wrong direction: position moved away from this stop. Flip clockwisePositive'
+          : `Wrong gear ratio: measured ${travel}` +
+            (p.ratio ? `. Try ${(p.ratio * scale).toPrecision(4)} instead of ${p.ratio.toPrecision(4)}` : '')
+        return
+      }
+      ok = `Gear ratio OK: measured ${travel}`
+    }
+    this.reference(stop)
+    this.referenced = true
+    this.rememberStop(stop)
+    this.settings = ok
+  }
+
+  rememberStop(position) {
+    const { lower, upper } = this.profile.limits
+    this.knownStop = position === lower || position === upper ? position : null
   }
 
   next() {
@@ -163,7 +206,7 @@ export class BenchSim {
       case 'Step': return `Step to ${target.toFixed(2)} V`
       case 'Ramp': return `Ramp at ${rate.toFixed(2)} V/s up to ${target.toFixed(2)} V`
       case 'Setpoint': return `Setpoint ${target.toFixed(3)} ${bounded ? units : units + '/s'}`
-      default: return `Home at ${target.toFixed(2)} V`
+      default: return `Auto home at ${target.toFixed(2)} V`
     }
   }
 
@@ -253,10 +296,10 @@ export class BenchSim {
     if (n.action === 'Home') {
       this.referenced = false
       const span = p.limits.upper - p.limits.lower
-      this.offset = this.x - (n.target < 0 ? p.limits.upper + span : p.limits.lower - span)
+      this.reference(n.target < 0 ? p.limits.upper + span : p.limits.lower - span)
       this.still = null
     } else if (p.bounded && !this.referenced) {
-      this.status = 'Set the position reference or press Home first'
+      this.status = 'Set the position reference or press Auto home first'
       return false
     } else if (p.bounded && (this.position < this.limits.lower - 1e-9 || this.position > this.limits.upper + 1e-9)) {
       this.status = 'Measured position is outside the session bounds'
@@ -282,8 +325,9 @@ export class BenchSim {
     if (!still) this.still = null
     else this.still ??= this.t
     if (still && this.t - this.still >= 0.25) {
-      this.offset = this.x - p.reference
+      this.reference(p.reference)
       this.referenced = true
+      this.rememberStop(p.reference)
       this.homeArmed = false
       return this.stop(`Homed at ${java(p.reference)} ${p.units}`)
     }
@@ -419,7 +463,7 @@ export class BenchSim {
       case 'HomeArmed': return this.homeArmed
       case 'Referenced': return !this.profile.bounded || this.referenced
       case 'Position': return this.position
-      case 'Velocity': return this.v
+      case 'Velocity': return this.v * this.scale
       case 'AppliedVolts': return this.volts
       case 'Fit': return this.fit.summary
       case 'CandidatePIDF': return this.fit.gains ? this.showGains(this.fit.gains) : ''

@@ -551,7 +551,7 @@
             }
           },
           {
-            "title": "Home",
+            "title": "Auto home",
             "x": 256.0,
             "y": 256.0,
             "width": 256.0,
@@ -563,10 +563,34 @@
             }
           },
           {
-            "title": "Home armed",
+            "title": "Set lower stop",
             "x": 512.0,
             "y": 256.0,
             "width": 256.0,
+            "height": 128.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Tunables/Bench/Buttons/SetLowerStop",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Set upper stop",
+            "x": 768.0,
+            "y": 256.0,
+            "width": 256.0,
+            "height": 128.0,
+            "type": "Toggle Button",
+            "properties": {
+              "topic": "/Tunables/Bench/Buttons/SetUpperStop",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Home armed",
+            "x": 1024.0,
+            "y": 256.0,
+            "width": 128.0,
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
@@ -575,10 +599,10 @@
             }
           },
           {
-            "title": "Position reference valid",
-            "x": 768.0,
+            "title": "Position set",
+            "x": 1152.0,
             "y": 256.0,
-            "width": 256.0,
+            "width": 128.0,
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {

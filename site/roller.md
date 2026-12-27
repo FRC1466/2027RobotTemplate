@@ -13,7 +13,7 @@ Use this for intakes, feeders, and flywheels. A roller can spin forever, so ther
 
 ## What's different about a roller
 
-- **No Home and no Set reference.** A roller has no [position to set](./position), so both are refused.
+- **No Auto home and no hard stops.** A roller has no [position to set](./position), so both are refused.
 - **No `kG`.** Gravity doesn't matter, so leave it at 0.
 - **Runs end on time.** There are no travel stops, so a run lasts until you let go, it reaches the time limit, or it goes too fast.
 - **Setpoints top out at 90% of the speed limit**, which leaves room for a little overshoot. The voltage limit can hold it back sooner. If it never reaches the setpoint and **Applied volts** is at the limit, that's why.

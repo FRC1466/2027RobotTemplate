@@ -61,7 +61,7 @@ Use **WPILib: Deploy Robot Code** in VS Code. It checks the profile first and st
 
 1. Stay disabled. Move the mechanism by hand if that's safe, and check that **Position** changes in the right direction.
 2. Pick **Utility** and the **Bench** OpMode in the Driver Station.
-3. For an elevator or pivot, set the position with [Home or Set reference here](./position).
+3. For an elevator or pivot, [set both hard stops](./position#set-the-hard-stops) by hand. This also checks your gear ratio.
 4. Jog at a low voltage for a moment. Be ready to let go of the bumper.
 5. Compare **Position** with a tape measure or angle gauge.
 

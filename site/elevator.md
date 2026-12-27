@@ -6,7 +6,7 @@ An elevator has a bottom and a top, and gravity always pulls it down. Find the b
 
 ## The order to do it in
 
-1. **Tell it where it is.** Press **Home**, then hold the left bumper. It drives down until it stops, and calls that spot the bottom. You can also lower it by hand and press **Set reference here**. [How both work](./position)
+1. **Tell it where it is.** Press **Auto home**, then hold the left bumper. It drives down until it stops, and calls that spot the bottom. You can also lower it by hand and press **Set lower stop**. [How they work](./position)
 2. **Jog up.** Positive volts must raise it and the **Position** number must go up. If not, stop and fix the direction in the [profile](./profile#wiring).
 3. **Check the distance.** Measure how far it really moved and compare that with **Position**.
 4. **Tune it** with [four runs](./tune).

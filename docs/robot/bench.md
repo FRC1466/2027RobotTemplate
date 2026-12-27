@@ -65,7 +65,8 @@ The Talon path uses Motion Magic. The SPARK path does not use MAXMotion. A WPILi
 | **kP … kG** | As soon as they change, even during a run. |
 | **Lower travel … Seconds** | While disabled. Edits made while enabled wait until you disable. **Effective limits** shows what is in force. |
 | **Set reference here** | While disabled. Declares that the mechanism is at the profile reference right now. |
-| **Home** | Arms homing for the next bumper hold. Press again to cancel. |
+| **Set lower stop**, **Set upper stop** | While disabled. Declares that the mechanism is at that end of the profile travel. After one end is set, setting the other compares the measured travel with the profile. More than 2% off clears the reference and suggests a gear ratio. |
+| **Auto home** | Arms homing for the next bumper hold. Press again to cancel. |
 | **Use fitted gains** | Copies **Candidate PIDF** into the gain fields, which then apply like a manual edit. |
 | **Clear runs** | Discards collected characterization runs. |
 
@@ -74,7 +75,7 @@ The Talon path uses Motion Magic. The SPARK path does not use MAXMotion. A WPILi
 ## Run
 
 1. Enable **Utility**, release the left bumper on gamepad 0, then press and hold it. Release to stop. Each run needs a fresh press.
-2. Establish the position (elevator and pivot). Either hold the mechanism at the reference and press **Set reference here** while disabled, or press **Home** and hold the bumper. Homing drives at the profile's homing voltage, ignoring travel stops because the position is unknown. When the mechanism has been still for 0.25 s, it sets the reference. The current, speed, and duration limits still apply. The reference must be the hard stop that homing drives into. Use a homing voltage that clearly moves the free mechanism, because a mechanism held by friction looks the same as one at the stop. Check **Position reference valid** and compare the reported position with the fixture. Positive voltage should move the position positive.
+2. Establish the position (elevator and pivot). Either hold the mechanism at the reference and press **Set reference here** while disabled (or use the stop buttons at a hard stop), or press **Auto home** and hold the bumper. Homing drives at the profile's homing voltage, ignoring travel stops because the position is unknown. When the mechanism has been still for 0.25 s, it sets the reference. The current, speed, and duration limits still apply. The reference must be the hard stop that homing drives into. Use a homing voltage that clearly moves the free mechanism, because a mechanism held by friction looks the same as one at the stop. Check **Position set** and compare the reported position with the fixture. Positive voltage should move the position positive.
 3. Run tests. Jog holds a voltage, Step applies one at once, Ramp climbs at the ramp rate up to the test volts, and Setpoint makes a profiled move (needs kP or kV). Travel margin, speed, duration, and current limits stop a run.
 
 ## Characterize and tune

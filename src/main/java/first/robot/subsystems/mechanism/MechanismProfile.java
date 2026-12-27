@@ -276,7 +276,7 @@ public record MechanismProfile(
 
   /**
    * A plausible mechanism for simulation when no real profile is supplied. Bounded axes rest on
-   * their lower hard stop, which is also the reference, so Home works in simulation.
+   * their lower hard stop, which is also the reference, so Auto home works in simulation.
    */
   public static MechanismProfile simulation(Axis axis) {
     return switch (axis) {

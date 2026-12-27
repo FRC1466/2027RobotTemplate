@@ -10,7 +10,7 @@ const props = defineProps({
   script: { type: String, required: true },
 })
 
-const { axis, steps, zeroGains, startAt } = SCRIPTS[props.script]
+const { axis, steps, zeroGains, startAt, realRatio } = SCRIPTS[props.script]
 const tabs = Object.fromEntries(
   ['Bench', 'Bench Gains'].map((n) => [n, layout.tabs.find((t) => t.name === n).grid_layout.containers]))
 const HISTORY = 6 / DT
@@ -19,7 +19,7 @@ let clock = 0
 let acted = false
 let ran = false
 let idle = 0
-const make = () => new BenchSim(axis, { zeroGains, startAt })
+const make = () => new BenchSim(axis, { zeroGains, startAt, realRatio })
 const sim = shallowRef(make())
 const at = ref(0)
 const watching = ref(false) // "Show me" is doing the steps

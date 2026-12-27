@@ -31,14 +31,15 @@ import org.wpilib.util.Alert.Level;
  *   <li>Session limits apply while disabled. A change made while enabled waits until disable.
  *   <li>The test and its numbers are read when the left bumper is pressed. A setpoint target keeps
  *       following edits while the bumper is held.
- *   <li>Set reference (disabled only) declares the mechanism is at the profile reference. Home arms
- *       hard-stop homing for the next bumper hold. Use fitted gains copies the characterization
- *       result into the gain fields.
+ *   <li>Set reference (disabled only) declares the mechanism is at the profile reference. Set lower
+ *       stop and Set upper stop declare it is at that end of the profile travel; doing both also
+ *       checks the gear ratio against the measured travel. Auto home arms hard-stop homing for the
+ *       next bumper hold. Use fitted gains copies the characterization result into the gain fields.
  * </ul>
  *
  * <p>Motion needs Utility mode, a connected gamepad on port 0, healthy feedback, and a fresh press
  * of the left bumper (the deadman). Releasing it stops. A bounded axis needs a position reference
- * for every test except Home.
+ * for every test except Auto home.
  */
 public final class MechanismBench extends FullSubsystem {
   enum Action {
@@ -53,6 +54,9 @@ public final class MechanismBench extends FullSubsystem {
   static final double HOME_SETTLE_SECONDS = 0.2;
 
   static final double HOME_STALL_SECONDS = 0.25;
+
+  /** Largest stop-to-stop travel error, as a fraction, that still counts as a correct ratio. */
+  static final double TRAVEL_TOLERANCE = 0.02;
 
   record Setup(Action action, double target, double rampRate) {
     Pass pass() {
@@ -71,7 +75,7 @@ public final class MechanismBench extends FullSubsystem {
         case SETPOINT ->
             MechanismProfile.format(
                 "Setpoint %.3f %s", target, axis.bounded() ? axis.units : axis.units + "/s");
-        case HOME -> MechanismProfile.format("Home at %.2f V", target);
+        case HOME -> MechanismProfile.format("Auto home at %.2f V", target);
       };
     }
   }
@@ -107,6 +111,10 @@ public final class MechanismBench extends FullSubsystem {
   private boolean configured;
   private boolean configurationAttempted;
   private boolean referenced;
+
+  /** The hard stop the position was last set at, or NaN when it was set somewhere else. */
+  private double knownStop = Double.NaN;
+
   private boolean homeArmed;
   private boolean armed;
   private boolean active;
@@ -267,7 +275,9 @@ public final class MechanismBench extends FullSubsystem {
         if (!configured) reject("Motor configuration failed; edit a limit to retry");
       }
       applyLimits(request.limits(), healthy);
-      if (request.setReference()) setReference(inputs, healthy);
+      if (request.setReference()) setReference(profile.reference(), inputs, healthy);
+      if (request.setLowerStop()) setStop(profile.limits().lower(), inputs, healthy);
+      if (request.setUpperStop()) setStop(profile.limits().upper(), inputs, healthy);
       if (fitPending) {
         result = fit.fit(axis, limits.speed());
         fitPending = false;
@@ -277,7 +287,8 @@ public final class MechanismBench extends FullSubsystem {
     if (!request.limits().equals(lastLimitRequest)) {
       settingsStatus = "Limit changes apply when disabled";
     }
-    if (request.setReference()) reject("Disable before setting the reference");
+    if (request.setReference() || request.setLowerStop() || request.setUpperStop())
+      reject("Disable before setting the reference");
 
     if (!operator.utility || !operator.connected || !healthy || !configured) {
       stop(
@@ -387,7 +398,7 @@ public final class MechanismBench extends FullSubsystem {
       stallSince = Double.NaN;
     } else {
       if (axis.bounded() && !referenced) {
-        stop("Set the position reference or press Home first", false, true);
+        stop("Set the position reference or press Auto home first", false, true);
         return false;
       }
       if (axis.bounded()
@@ -435,6 +446,7 @@ public final class MechanismBench extends FullSubsystem {
       io.neutral();
       referenced = io.reference(profile.reference());
       if (referenced) homeArmed = false;
+      rememberStop(profile.reference());
       stop(
           referenced
               ? "Homed at " + profile.reference() + " " + axis.units
@@ -510,32 +522,79 @@ public final class MechanismBench extends FullSubsystem {
     settingsStatus = "Limits applied";
   }
 
-  private void setReference(MechanismIO.MechanismIOInputs inputs, boolean healthy) {
+  private void setReference(
+      double position, MechanismIO.MechanismIOInputs inputs, boolean healthy) {
     if (!axis.bounded()) {
       reject("A roller has no position reference");
       return;
     }
-    referenced =
-        configured
-            && healthy
-            && Math.abs(inputs.velocity) <= limits.speed() * 0.02
-            && io.reference(profile.reference());
+    referenced = canReference(inputs, healthy) && io.reference(position);
+    rememberStop(position);
     settingsStatus =
         referenced
-            ? "Reference set: position is now " + profile.reference() + " " + axis.units
+            ? "Reference set: position is now " + position + " " + axis.units
             : "Reference rejected: the motor must be configured, healthy and still";
+  }
+
+  /**
+   * Declares that the mechanism is at one end of the profile travel. When the position was already
+   * set at the other end, the distance measured between them must match the profile first. A
+   * mismatch means every position away from the stop is wrong, so it clears the reference.
+   */
+  private void setStop(double stop, MechanismIO.MechanismIOInputs inputs, boolean healthy) {
+    boolean checkTravel = referenced && !Double.isNaN(knownStop) && knownStop != stop;
+    if (!checkTravel || !canReference(inputs, healthy)) {
+      setReference(stop, inputs, healthy);
+      return;
+    }
+    double measured = Math.abs(inputs.position - knownStop);
+    double expected = Math.abs(stop - knownStop);
+    double scale = (inputs.position - knownStop) / (stop - knownStop);
+    if (Math.abs(scale) < TRAVEL_TOLERANCE) {
+      reject("Position has not changed since the other stop. Move to this stop first");
+      return;
+    }
+    String travel =
+        MechanismProfile.format("%.3f of %.3f %s travel", measured, expected, axis.units);
+    if (Math.abs(scale - 1) <= TRAVEL_TOLERANCE) {
+      setReference(stop, inputs, healthy);
+      if (referenced) settingsStatus = "Gear ratio OK: measured " + travel;
+      return;
+    }
+    referenced = false;
+    if (scale < 0) {
+      reject("Wrong direction: position moved away from this stop. Flip clockwisePositive");
+    } else if (profile.wiring() == null) {
+      reject(MechanismProfile.format("Wrong gear ratio: measured %s", travel));
+    } else {
+      double ratio = profile.wiring().motorRotationsPerMechanismRotation();
+      reject(
+          MechanismProfile.format(
+              "Wrong gear ratio: measured %s. Try %.4g instead of %.4g",
+              travel, ratio * scale, ratio));
+    }
+  }
+
+  private boolean canReference(MechanismIO.MechanismIOInputs inputs, boolean healthy) {
+    return configured && healthy && Math.abs(inputs.velocity) <= limits.speed() * 0.02;
+  }
+
+  private void rememberStop(double position) {
+    var travel = profile.limits();
+    boolean atStop = position == travel.lower() || position == travel.upper();
+    knownStop = referenced && atStop ? position : Double.NaN;
   }
 
   private void toggleHome() {
     if (!axis.bounded() || profile.homing() == null) {
-      reject("Home needs MechanismProfile.Homing in the profile, at the reference hard stop");
+      reject("Auto home needs MechanismProfile.Homing in the profile, at the reference hard stop");
       return;
     }
     homeArmed = !homeArmed;
     settingsStatus =
         homeArmed
-            ? "Home armed: enable Utility and hold the left bumper"
-            : "Home cancelled; the next hold runs the selected test";
+            ? "Auto home armed: enable Utility and hold the left bumper"
+            : "Auto home cancelled; the next hold runs the selected test";
   }
 
   private void validateSetup(Setup candidate) {

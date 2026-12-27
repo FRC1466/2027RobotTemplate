@@ -13,7 +13,7 @@ const look = (tile, say) => ({ kind: 'look', tile, say })
 const drag = (value, say) => ({ kind: 'drag', value, say })
 
 const home = [
-  press('Home', 'Press Home. This arms homing for the next run.'),
+  press('Home', 'Press Auto home. This arms it for the next run.'),
   run('Enable, then hold the left bumper until it reaches the hard stop. That sets the position.', 7, (s) => s.referenced),
 ]
 const pass = (name, say) => run(say, 7, (s) => s.runs[name])
@@ -53,10 +53,10 @@ export const SCRIPTS = {
   ] },
   home: { axis: 'PIVOT', startAt: 0.35, steps: [
     look('Position', 'The robot just turned on. Position says 0, but the arm is not level. The robot has no idea where it is.'),
-    press('Home', 'Press Home. Home armed turns green, and nothing moves yet.'),
+    press('Home', 'Press Auto home. Home armed turns green, and nothing moves yet.'),
     run('Enable, then hold the left bumper. The arm drives into the lower hard stop. Keep holding until it says Homed.', 7, (s) => s.referenced),
     look('Position', 'Position is now -1.2, which is the angle of that hard stop. It matches the real arm.'),
-    look('Referenced', 'Position reference valid is green, so tests can run.'),
+    look('Referenced', 'Position set is green, so tests can run.'),
     run('Hold the bumper to jog up. Position follows the arm.', 2.5),
     off(),
   ] },
@@ -68,12 +68,21 @@ export const SCRIPTS = {
     run('Enable and hold the left bumper to check it. Position should go up as the arm goes up.', 2.5),
     off(),
   ] },
+  stops: { axis: 'PIVOT', startAt: 0.35, realRatio: 48, steps: [
+    drag(-1.2, 'Drag the arm onto its lower hard stop.'),
+    press('SetLowerStop', 'Press Set lower stop. Position becomes -1.2.'),
+    drag(1.4, 'Now drag the arm all the way to its upper hard stop.'),
+    look('Position', 'The arm is at 1.4, but Position does not say 1.4. Something is wrong.'),
+    press('SetUpperStop', 'Press Set upper stop to compare the two.'),
+    look('SettingsStatus', 'Settings status says the gear ratio in the code is wrong, and what to try instead.'),
+    look('Referenced', 'Position set turned red, so nothing can run until you fix the ratio and set the position again.'),
+  ] },
   dashboard: { axis: 'PIVOT', steps: [
     look('NextRun', 'Look at Next run. It says what the bumper will do before you press it.'),
     run('Enable, then hold the left bumper. The run is refused, because the robot does not know where the arm is.', 0.9, (s) => s.refused || s.referenced),
     look('Status', 'Run status says why.'),
     ...home,
-    look('Referenced', 'Position reference valid is green, so tests can run now.'),
+    look('Referenced', 'Position set is green, so tests can run now.'),
     set('Volts', 9, 'Set Test volts to 9. That is above the limit.'),
     look('NextRun', 'Next run says it is blocked.'),
     set('Volts', 1.5, 'Set Test volts to 1.5.'),
